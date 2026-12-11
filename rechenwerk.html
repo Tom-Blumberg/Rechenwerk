@@ -1,0 +1,3364 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Rechenwerk 3D">
+    <title>Rechenwerk 3D – Der Rechenturm</title>
+    <!-- Google Fonts: Inter für UI, JetBrains Mono für Terminal & Zahlen, Caveat für Handschrift -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 per CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                        hand: ['Caveat', 'cursive'],
+                    },
+                    colors: {
+                        board: {
+                            dark: '#0f1b17',
+                            panel: '#162721',
+                            border: '#28463b',
+                        },
+                        yolk: {
+                            light: '#fef08a',
+                            DEFAULT: '#facc15',
+                            dark: '#eab308',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #09110e;
+            color: #e2e8f0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .scan-paper {
+            background-color: #f6f3e8;
+            background-image: 
+                linear-gradient(#cbd5e1 1px, transparent 1px),
+                linear-gradient(90deg, #cbd5e1 1px, transparent 1px);
+            background-size: 20px 20px;
+            color: #1e293b;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), inset 0 0 28px rgba(180, 165, 130, 0.35);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .scan-line {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, rgba(16, 185, 129, 0.9), transparent);
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.85);
+            animation: scanMove 3.2s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        @keyframes scanMove {
+            0% { top: 4%; opacity: 0.3; }
+            50% { top: 94%; opacity: 1; }
+            100% { top: 4%; opacity: 0.3; }
+        }
+
+        .viewfinder-corner {
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            border-color: #059669;
+            border-style: solid;
+            pointer-events: none;
+        }
+        .vf-tl { top: 7px; left: 7px; border-width: 3px 0 0 3px; }
+        .vf-tr { top: 7px; right: 7px; border-width: 3px 3px 0 0; }
+        .vf-bl { bottom: 7px; left: 7px; border-width: 0 0 3px 3px; }
+        .vf-br { bottom: 7px; right: 7px; border-width: 0 3px 3px 0; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-6px); }
+            40% { transform: translateX(6px); }
+            60% { transform: translateX(-4px); }
+            80% { transform: translateX(4px); }
+        }
+        .animate-shake {
+            animation: shake 0.35s ease-in-out;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.96); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .btn-retro {
+            transition: all 0.15s ease;
+        }
+        .btn-retro:hover:not(:disabled) {
+            transform: translateY(-2px);
+        }
+        .btn-retro:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+
+        #three-container, #minigame-canvas {
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between p-2.5 sm:p-4 selection:bg-emerald-500 selection:text-slate-950">
+
+    <!-- Header / Status-Bar -->
+    <header class="w-full max-w-7xl bg-board-panel/95 backdrop-blur border border-board-border rounded-2xl p-3 sm:px-4 sm:py-3 mb-3 shadow-xl flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-400/40 flex items-center justify-center shrink-0">
+                <svg class="w-7 h-7" viewBox="0 0 36 36" fill="none">
+                    <circle cx="18" cy="18" r="14" fill="#8B5A2B" stroke="#5C3A21" stroke-width="2"/>
+                    <ellipse cx="18" cy="21" rx="9" ry="7" fill="#D2B48C"/>
+                    <circle cx="14" cy="16" r="1.8" fill="#1E293B"/>
+                    <circle cx="22" cy="16" r="1.8" fill="#1E293B"/>
+                    <ellipse cx="18" cy="19.5" rx="2.8" ry="2" fill="#291A11"/>
+                    <path d="M11 8 C11 5, 25 5, 25 8 C26 10, 10 10, 11 8 Z" fill="#FEF08A"/>
+                    <ellipse cx="18" cy="7.2" rx="4.5" ry="2.5" fill="#FACC15"/>
+                </svg>
+            </div>
+            <div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-white">RECHENWERK <span class="text-yolk">3D</span></h1>
+                    <span class="px-2 py-0.5 text-[10px] sm:text-[11px] font-mono font-bold bg-amber-500/20 text-yolk-light border border-amber-400/40 rounded-full">RECHENTURM</span>
+                </div>
+                <p class="text-[11px] sm:text-xs text-emerald-300/85 font-mono">Rechenturm • Dotter der Otter</p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2.5 font-mono text-xs sm:text-sm">
+            <div class="bg-board-dark/90 border border-board-border px-2.5 py-1.5 rounded-xl flex items-center gap-1.5">
+                <span class="text-slate-400">PUNKTE:</span>
+                <span id="hud-score" class="font-bold text-emerald-400">0</span>
+            </div>
+            <div class="bg-board-dark/90 border border-board-border px-2.5 py-1.5 rounded-xl flex items-center gap-1.5">
+                <span class="text-slate-400">COMBO:</span>
+                <span id="hud-combo" class="font-bold text-yolk">x1</span>
+            </div>
+            <button id="btn-cool-toggle" onclick="toggleCoolPanel()" title="Cool-Macher: Skins & Licht" class="bg-purple-600/30 hover:bg-purple-500/40 text-purple-200 border border-purple-400/50 px-2.5 py-1.5 rounded-xl text-xs font-sans font-bold transition cursor-pointer flex items-center gap-1">
+                <span>✨ Cool-Style</span>
+            </button>
+            <button id="btn-minigame-toggle" onclick="openMinigame()" title="Otter Math Dash Minispiel" class="bg-cyan-600/30 hover:bg-cyan-500/40 text-cyan-200 border border-cyan-400/50 px-2.5 py-1.5 rounded-xl text-xs font-sans font-bold transition cursor-pointer flex items-center gap-1">
+                <span>🎮 Dash-Minispiel</span>
+            </button>
+            <button id="btn-admin-toggle" onclick="openAdminModal()" title="Admin-Panel öffnen" class="bg-amber-600/30 hover:bg-amber-500/40 text-amber-200 border border-amber-400/50 px-2.5 py-1.5 rounded-xl text-xs font-sans font-bold transition cursor-pointer flex items-center gap-1">
+                <span>🔐 Admin</span>
+            </button>
+            <button id="btn-sound" onclick="toggleSound()" title="Ton an/aus" class="bg-board-dark/90 hover:bg-slate-800 border border-board-border px-2.5 py-1.5 rounded-xl text-slate-200 transition cursor-pointer" aria-label="Ton umschalten">
+                🔊
+            </button>
+            <button id="btn-home" onclick="showMenu()" title="Zurück zum Menü" class="hidden bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 px-3 py-1.5 rounded-xl text-xs font-sans font-semibold transition cursor-pointer">
+                Menü
+            </button>
+        </div>
+    </header>
+
+    <!-- Hauptbereich -->
+    <main class="w-full max-w-7xl flex-grow flex flex-col justify-center space-y-3">
+
+        <!-- ==========================================
+             INTERAKTIVE 3D-BÜHNE: RECHENTURM (4 EBENEN + STERNWARTE)
+             ========================================== -->
+        <section class="bg-board-panel border-2 border-board-border rounded-2xl p-2 sm:p-2.5 shadow-2xl relative overflow-hidden">
+            <div id="three-container" class="relative w-full h-[440px] sm:h-[520px] md:h-[580px] rounded-xl overflow-hidden border border-emerald-900/80 bg-slate-900 cursor-grab active:cursor-grabbing transition-[height] duration-300">
+                
+                <!-- Oben: Sprechblase, Standort & Kamera/Größe -->
+                <div class="absolute top-2.5 left-2.5 right-48 flex flex-wrap items-center gap-1.5 pointer-events-none z-10">
+                    <span class="px-2.5 py-1 rounded-lg bg-slate-950/85 backdrop-blur border border-yolk/50 text-yolk-light font-mono text-[11px] sm:text-xs font-bold shadow">
+                        🦦 Dotter der Otter
+                    </span>
+                    <span id="location-badge" class="px-2 py-1 rounded-lg bg-emerald-950/90 backdrop-blur border border-emerald-400/50 text-emerald-300 font-mono text-[11px] font-bold shadow">
+                        🌳 Rechenturm-Vorplatz
+                    </span>
+                    <span id="otter-speech" class="px-2.5 py-1 rounded-lg bg-white/95 text-slate-900 font-sans text-[11px] sm:text-xs font-semibold shadow-md max-w-xs sm:max-w-md">
+                        „Willkommen am Rechenturm! Erkunde alle 4 Ebenen bis hoch zur Sternwarte!“
+                    </span>
+                </div>
+
+                <div class="absolute top-2.5 right-2.5 flex items-center gap-1.5 pointer-events-auto z-20">
+                    <button type="button" onclick="cycleCameraMode()" class="px-2.5 py-1 rounded-lg bg-slate-950/90 hover:bg-slate-800 text-cyan-300 border border-cyan-500/40 font-mono text-[11px] font-bold shadow cursor-pointer transition">
+                        🎥 <span id="cam-mode-label">Verfolger</span>
+                    </button>
+                    <button type="button" id="btn-stage-size" onclick="toggleStageSize()" title="3D-Fenster vergrößern / normal" class="px-2.5 py-1 rounded-lg bg-slate-950/90 hover:bg-slate-800 text-emerald-300 border border-emerald-500/40 font-mono text-[11px] font-bold shadow cursor-pointer transition">
+                        ⛶ Größer
+                    </button>
+                </div>
+
+                <!-- Ebenen-Wähler / Rechenturm-Stockwerks-Leiste (links unter der Kopfzeile) -->
+                <div class="absolute top-14 left-2.5 flex flex-wrap items-center gap-1 bg-slate-950/80 backdrop-blur border border-slate-700/80 p-1 rounded-xl pointer-events-auto z-10 font-mono text-[10px] sm:text-[11px]">
+                    <span class="px-1.5 text-slate-400 font-bold hidden sm:inline">EBENE:</span>
+                    <button type="button" id="floor-btn-yard" onclick="warpToFloor('yard')" class="floor-nav-btn px-2 py-1 rounded-lg bg-emerald-500/30 border border-emerald-400 text-emerald-200 font-bold cursor-pointer transition">🌳 Hof</button>
+                    <button type="button" id="floor-btn-1" onclick="warpToFloor(1)" class="floor-nav-btn px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 hover:border-amber-400 font-bold cursor-pointer transition">E1 PZ & Bibi</button>
+                    <button type="button" id="floor-btn-2" onclick="warpToFloor(2)" class="floor-nav-btn px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 hover:border-purple-400 font-bold cursor-pointer transition">E2 Planetarium</button>
+                    <button type="button" id="floor-btn-3" onclick="warpToFloor(3)" class="floor-nav-btn px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 hover:border-sky-400 font-bold cursor-pointer transition">E3 Raum 327</button>
+                    <button type="button" id="floor-btn-4" onclick="warpToFloor(4)" class="floor-nav-btn px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 hover:border-cyan-400 font-bold cursor-pointer transition">🔭 E4 Sternwarte</button>
+                </div>
+
+                <!-- Coolness-Panel (Skins & Licht) -->
+                <div id="cool-panel" class="hidden absolute top-12 right-2.5 w-72 sm:w-80 bg-slate-950/92 backdrop-blur-md border border-purple-400/50 rounded-xl p-3 shadow-2xl z-20 animate-pop">
+                    <div class="flex items-center justify-between mb-2 border-b border-slate-800 pb-1.5">
+                        <span class="text-xs font-mono font-bold text-purple-300 uppercase">✨ Rechenturm Coolness-Customizer</span>
+                        <button type="button" onclick="toggleCoolPanel()" class="text-slate-400 hover:text-white text-xs font-bold px-1.5 cursor-pointer">✕</button>
+                    </div>
+
+                    <div class="mb-2.5">
+                        <div class="text-[11px] font-mono text-slate-400 mb-1">OTTER-OUTFIT:</div>
+                        <div class="grid grid-cols-2 gap-1.5 text-[11px] font-semibold">
+                            <button type="button" onclick="setOtterSkin('classic')" id="skin-classic" class="skin-btn px-2 py-1.5 rounded-lg bg-amber-500/30 border border-amber-400 text-amber-200 text-left cursor-pointer">🍳 Klassik-Dotter</button>
+                            <button type="button" onclick="setOtterSkin('cyber')" id="skin-cyber" class="skin-btn px-2 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 hover:border-cyan-400 text-left cursor-pointer">🕶️ Cyber-Visier</button>
+                            <button type="button" onclick="setOtterSkin('astro')" id="skin-astro" class="skin-btn px-2 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 hover:border-sky-400 text-left cursor-pointer">🚀 Sternwarten-Helm</button>
+                            <button type="button" onclick="setOtterSkin('gold')" id="skin-gold" class="skin-btn px-2 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 hover:border-yellow-400 text-left cursor-pointer">👑 Gold-Umhang</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="text-[11px] font-mono text-slate-400 mb-1">RECHENTURM-ATMOSPHÄRE:</div>
+                        <div class="grid grid-cols-3 gap-1.5 text-[11px] font-semibold">
+                            <button type="button" onclick="setWorldTheme('day')" id="theme-day" class="theme-btn px-2 py-1.5 rounded-lg bg-emerald-500/30 border border-emerald-400 text-emerald-200 text-center cursor-pointer">☀️ Bergisch</button>
+                            <button type="button" onclick="setWorldTheme('sunset')" id="theme-sunset" class="theme-btn px-2 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 hover:border-orange-400 text-center cursor-pointer">🌅 Sunset</button>
+                            <button type="button" onclick="setWorldTheme('neon')" id="theme-neon" class="theme-btn px-2 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 hover:border-purple-400 text-center cursor-pointer">🌌 Sternennacht</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Portal-Aktivierung (erscheint beim Betreten einer Kapitel-Startzone im Rechenturm) -->
+                <div id="portal-prompt" class="hidden absolute bottom-14 left-1/2 -translate-x-1/2 px-4 py-2 rounded-xl bg-slate-950/92 backdrop-blur border-2 border-emerald-400/80 shadow-2xl pointer-events-none min-w-[240px] text-center z-10">
+                    <div id="portal-prompt-text" class="text-xs font-mono font-bold text-emerald-300 mb-1">▶ Starte Kapitel 1...</div>
+                    <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="portal-prompt-bar" class="h-full bg-emerald-400 rounded-full" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Unten links: Touch-Steuerkreuz & Tastatur-Hinweis -->
+                <div class="absolute bottom-2.5 left-2.5 flex items-center gap-2">
+                    <div class="flex items-center gap-1 bg-slate-950/80 backdrop-blur border border-slate-700/80 p-1 rounded-xl">
+                        <button type="button" onpointerdown="setVirtualMove('left', true)" onpointerup="setVirtualMove('left', false)" onpointerleave="setVirtualMove('left', false)" onpointercancel="setVirtualMove('left', false)" class="w-10 h-10 sm:w-9 sm:h-9 rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-emerald-500 active:text-slate-950 text-white font-bold text-sm flex items-center justify-center cursor-pointer select-none touch-none">◀</button>
+                        <button type="button" onpointerdown="setVirtualMove('forward', true)" onpointerup="setVirtualMove('forward', false)" onpointerleave="setVirtualMove('forward', false)" onpointercancel="setVirtualMove('forward', false)" class="w-10 h-10 sm:w-9 sm:h-9 rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-emerald-500 active:text-slate-950 text-white font-bold text-sm flex items-center justify-center cursor-pointer select-none touch-none">▲</button>
+                        <button type="button" onpointerdown="setVirtualMove('backward', true)" onpointerup="setVirtualMove('backward', false)" onpointerleave="setVirtualMove('backward', false)" onpointercancel="setVirtualMove('backward', false)" class="w-10 h-10 sm:w-9 sm:h-9 rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-emerald-500 active:text-slate-950 text-white font-bold text-sm flex items-center justify-center cursor-pointer select-none touch-none">▼</button>
+                        <button type="button" onpointerdown="setVirtualMove('right', true)" onpointerup="setVirtualMove('right', false)" onpointerleave="setVirtualMove('right', false)" onpointercancel="setVirtualMove('right', false)" class="w-10 h-10 sm:w-9 sm:h-9 rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-emerald-500 active:text-slate-950 text-white font-bold text-sm flex items-center justify-center cursor-pointer select-none touch-none">▶</button>
+                    </div>
+                    <span class="hidden md:inline-block px-2.5 py-1.5 rounded-xl bg-slate-950/75 backdrop-blur border border-slate-700/70 text-slate-300 font-mono text-[10px] pointer-events-none">
+                        Pfeiltasten / WASD = Laufen • Maus ziehen = Kamera
+                    </span>
+                </div>
+
+                <!-- Unten rechts: Sprung-Button -->
+                <button type="button" id="btn-otter-jump" onclick="triggerOtterJump(false)" class="btn-retro absolute bottom-2.5 right-2.5 px-3.5 py-2 rounded-xl bg-yolk hover:bg-yolk-light text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg border border-amber-600 flex items-center gap-1.5 cursor-pointer">
+                    <span>⬆️ Springen / Salto</span>
+                    <span class="hidden sm:inline text-[10px] font-mono bg-slate-950/15 px-1.5 py-0.5 rounded">[SPACE]</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             RECHENTURM ADMIN-PANEL (Passwort: "Urban")
+             ========================================== -->
+        <div id="admin-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-board-panel border-2 border-amber-400 rounded-2xl p-5 max-w-md w-full shadow-2xl animate-pop">
+                <div class="flex items-center justify-between mb-3 border-b border-board-border pb-2">
+                    <span class="text-sm font-mono font-bold text-amber-400 flex items-center gap-2">
+                        <span>🔐</span> RECHENTURM-ADMIN-PANEL
+                    </span>
+                    <button type="button" onclick="closeAdminModal()" class="text-slate-400 hover:text-white text-sm font-bold px-2 cursor-pointer">✕</button>
+                </div>
+
+                <form id="admin-auth-box" onsubmit="verifyAdminPassword(event)" class="space-y-3">
+                    <p class="text-xs text-slate-300">
+                        Bitte gib das Admin-Passwort ein, um die Steuerbefehle freizuschalten:
+                    </p>
+                    <input type="password" id="admin-pass-input" placeholder="Passwort eingeben..." autocomplete="off" class="w-full bg-board-dark border border-board-border rounded-xl px-3 py-2 text-sm font-mono text-white focus:border-amber-400 focus:outline-none">
+                    <button type="submit" class="btn-retro w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm cursor-pointer">
+                        Admin-Zugriff freischalten
+                    </button>
+                    <p id="admin-error-msg" class="text-xs text-red-400 font-mono hidden">Falsches Passwort! Bitte erneut versuchen.</p>
+                </form>
+
+                <div id="admin-controls-box" class="hidden space-y-3.5">
+                    <div class="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs font-mono text-emerald-300">
+                        ✓ Admin-Modus aktiv. Alle Rechenturm-Befehle freigeschaltet!
+                    </div>
+
+                    <div class="space-y-2 text-xs font-mono">
+                        <button type="button" onclick="adminBypassTask()" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/40 text-left font-bold transition cursor-pointer flex items-center justify-between">
+                            <span>⚡ Aktuelle Aufgabe sofort lösen</span>
+                            <span class="text-[10px] bg-cyan-500/20 px-1.5 py-0.5 rounded">Bypass</span>
+                        </button>
+                        <button type="button" onclick="adminUnlockAll()" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/40 text-left font-bold transition cursor-pointer flex items-center justify-between">
+                            <span>🔓 Alle Kapitel als geschafft markieren</span>
+                            <span class="text-[10px] bg-emerald-500/20 px-1.5 py-0.5 rounded">Unlock</span>
+                        </button>
+                        <button type="button" onclick="adminAddPoints(1000)" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-yolk border border-yolk/40 text-left font-bold transition cursor-pointer flex items-center justify-between">
+                            <span>⭐ +1.000 Punkte hinzufügen</span>
+                            <span class="text-[10px] bg-amber-500/20 px-1.5 py-0.5 rounded">Cheat</span>
+                        </button>
+                        <button type="button" onclick="adminToggleInterior()" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/40 text-left font-bold transition cursor-pointer flex items-center justify-between">
+                            <span>🚀 Teleport: Nächste Rechenturm-Ebene (bis Sternwarte)</span>
+                            <span class="text-[10px] bg-sky-500/20 px-1.5 py-0.5 rounded">Warp</span>
+                        </button>
+                        <button type="button" id="btn-admin-superjump" onclick="adminToggleSuperJump()" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-pink-300 border border-pink-500/40 text-left font-bold transition cursor-pointer flex items-center justify-between">
+                            <span>🦘 Super-Sprung: AUS</span>
+                            <span class="text-[10px] bg-pink-500/20 px-1.5 py-0.5 rounded">Jump</span>
+                        </button>
+                        <div class="flex items-center gap-2">
+                            <input type="number" id="admin-speed-input" value="5.4" step="0.5" min="1" max="25" class="w-24 bg-board-dark border border-board-border rounded-lg px-2 py-1 text-xs text-white font-mono">
+                            <button type="button" onclick="adminSetSpeed()" class="flex-grow py-2 rounded-xl bg-purple-600/40 hover:bg-purple-500/50 text-purple-200 border border-purple-400/50 font-bold transition cursor-pointer">
+                                Otter-Geschwindigkeit setzen
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <button type="button" onclick="adminLogout()" class="px-3 py-2 rounded-xl bg-red-950/70 hover:bg-red-900/70 text-red-300 border border-red-500/40 font-bold text-xs cursor-pointer">
+                            Sperren
+                        </button>
+                        <button type="button" onclick="closeAdminModal()" class="flex-grow py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs cursor-pointer">
+                            Schließen
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             MINIGAME MODAL: OTTER MATH DASH
+             ========================================== -->
+        <div id="minigame-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-board-panel border-2 border-cyan-400 rounded-2xl p-4 sm:p-5 max-w-xl w-full shadow-2xl animate-pop text-center">
+                <div class="flex items-center justify-between mb-2 border-b border-board-border pb-2">
+                    <span class="text-xs sm:text-sm font-mono font-bold text-cyan-300">
+                        🎮 OTTER MATH DASH • MINISPIEL (RECHENTURM-PAUSENHALLE)
+                    </span>
+                    <button type="button" onclick="closeMinigame()" class="text-slate-400 hover:text-white text-sm font-bold px-2 cursor-pointer">✕</button>
+                </div>
+
+                <p class="text-xs text-slate-300 mb-3">
+                    Spring mit <strong class="text-yolk">Leertaste</strong> über falsche Rechen-Zettel und sammle richtige Plus-/Mal-Sterne!
+                </p>
+
+                <div class="relative w-full h-64 sm:h-72 rounded-xl overflow-hidden border border-cyan-900 bg-slate-900 mb-3">
+                    <canvas id="minigame-canvas" width="600" height="280" class="w-full h-full object-cover"></canvas>
+                    <div id="mg-overlay" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/80 backdrop-blur-xs">
+                        <h3 class="text-lg font-extrabold text-white mb-2">Otter Math Dash</h3>
+                        <p class="text-xs text-slate-300 mb-4">Weiche roten Fehlern aus, schnapp dir goldene Rechnungen!</p>
+                        <button type="button" onclick="startMinigameRun()" class="btn-retro py-2.5 px-6 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold text-sm cursor-pointer shadow-lg">
+                            Minispiel starten
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between font-mono text-xs">
+                    <span class="text-slate-400">Punkte: <strong id="mg-score" class="text-emerald-400">0</strong></span>
+                    <span class="text-slate-400">Drücke <strong class="text-yolk">[LEERTASTE]</strong> zum Springen</span>
+                    <button type="button" onclick="closeMinigame()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">Schließen</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==========================================
+             ANSICHT 1: STARTBILDSCHIRM & KAPITELAUSWAHL
+             ========================================== -->
+        <section id="screen-menu" class="animate-pop space-y-3">
+            <div class="bg-board-panel border border-board-border rounded-2xl p-4 sm:p-5 shadow-2xl relative overflow-hidden">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <span class="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-amber-400 bg-amber-500/10 border border-amber-400/25 px-3 py-1 rounded-full">
+                        <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+                        Rechenturm • Rechenwerk-KI
+                    </span>
+                    <span class="text-xs font-mono text-purple-300">Tipp: Geh in den Rechenturm und lauf auf die leuchtenden Kapitel-Felder zum Starten!</span>
+                </div>
+
+                <h2 class="text-lg sm:text-2xl font-extrabold text-white mb-1.5">
+                    Erkunde den <span class="text-amber-400">Rechenturm</span> mit <span class="text-yolk">Dotter der Otter</span>!
+                </h2>
+                <p class="text-slate-300 text-xs sm:text-sm leading-relaxed">
+                    Die KI <strong class="text-white">„Rechenwerk“</strong> im MINT-Zentrum des <strong class="text-emerald-300">Rechenturms</strong> hat sich an falschen Schüler-Zetteln trainiert. Korrigiere die Scans im Rechenturm bis hoch zur Sternwarte und lass deinen Otter mit Salto-Sprüngen jubeln!
+                </p>
+            </div>
+
+            <!-- Kapitel-Karten -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <div class="bg-board-panel border-2 border-emerald-500/40 hover:border-emerald-400 rounded-2xl p-4 sm:p-5 flex flex-col justify-between shadow-xl transition group">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300">KAPITEL 01 • RECHENTURM-PAUSENHALLE</span>
+                            <span id="badge-ch1" class="text-xs font-mono text-slate-400">5 Scans bereit</span>
+                        </div>
+                        <h3 class="text-base sm:text-lg font-bold text-white mb-1 group-hover:text-emerald-300 transition">
+                            Grundlagen & Erstes Mal-Training
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-300 mb-3 leading-relaxed">
+                            Addition, Subtraktion und erste Mal-Aufgaben (wie 4 × 3), bei denen die KI Plus statt Mal gerechnet hat.
+                        </p>
+                        <div class="flex flex-wrap gap-1.5 mb-3.5 font-mono text-[11px]">
+                            <span class="px-2 py-0.5 rounded bg-board-dark text-emerald-300 border border-board-border">+ Plus</span>
+                            <span class="px-2 py-0.5 rounded bg-board-dark text-emerald-300 border border-board-border">− Minus</span>
+                            <span class="px-2 py-0.5 rounded bg-board-dark text-yolk border border-board-border">× Basis-Mal</span>
+                        </div>
+                    </div>
+                    <button onclick="startChapter(1)" class="btn-retro w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center gap-2 cursor-pointer">
+                        <span>Kapitel 1 im Rechenturm starten</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                    </button>
+                </div>
+
+                <div class="bg-board-panel border-2 border-cyan-500/40 hover:border-cyan-400 rounded-2xl p-4 sm:p-5 flex flex-col justify-between shadow-xl transition group">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-300">KAPITEL 02 • RECHENTURM-STERNWARTE & MINT</span>
+                            <span id="badge-ch2" class="text-xs font-mono text-cyan-300/90">5 Scans bereit</span>
+                        </div>
+                        <h3 class="text-base sm:text-lg font-bold text-white mb-1 group-hover:text-cyan-300 transition">
+                            Einmaleins-Chaos & Punkt-vor-Strich
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-300 mb-3 leading-relaxed">
+                            Größere Mal-Aufgaben (7 × 8) und Punkt-vor-Strich-Regeln aus dem Rechenlabor unter der Sternwarte!
+                        </p>
+                        <div class="flex flex-wrap gap-1.5 mb-3.5 font-mono text-[11px]">
+                            <span class="px-2 py-0.5 rounded bg-board-dark text-cyan-300 border border-board-border">× Großes Einmaleins</span>
+                            <span class="px-2 py-0.5 rounded bg-board-dark text-yolk border border-board-border">Punkt vor Strich</span>
+                        </div>
+                    </div>
+                    <button onclick="startChapter(2)" class="btn-retro w-full py-2.5 px-4 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center gap-2 cursor-pointer">
+                        <span>Kapitel 2 im Rechenturm starten</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             ANSICHT 2: SPIEL / SCAN-KORREKTUR
+             ========================================== -->
+        <section id="screen-game" class="hidden animate-pop space-y-3">
+            <div class="bg-board-panel border border-board-border rounded-2xl p-3 sm:px-4 sm:py-3 shadow-lg">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono mb-1.5">
+                    <span id="game-chapter-label" class="text-emerald-400 font-bold uppercase">KAPITEL 01: RECHENTURM-PAUSENHALLE</span>
+                    <span id="game-progress-text" class="text-slate-300">KI-LERNFORTSCHRITT: 0% (Scan 1/5)</span>
+                </div>
+                <div class="w-full h-2.5 bg-board-dark rounded-full overflow-hidden border border-board-border p-0.5">
+                    <div id="calibration-bar" class="h-full bg-gradient-to-r from-emerald-500 via-yolk to-cyan-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+                <!-- Linke Spalte: Scan-Papier -->
+                <div class="lg:col-span-7 flex flex-col">
+                    <div id="scan-card" class="scan-paper rounded-2xl p-4 sm:p-5 flex-grow flex flex-col justify-between border-2 border-slate-400/50">
+                        <div class="scan-line"></div>
+                        <div class="viewfinder-corner vf-tl"></div>
+                        <div class="viewfinder-corner vf-tr"></div>
+                        <div class="viewfinder-corner vf-bl"></div>
+                        <div class="viewfinder-corner vf-br"></div>
+
+                        <div class="flex items-start justify-between gap-2 border-b-2 border-slate-300 pb-2">
+                            <div>
+                                <div class="text-[11px] font-mono font-bold tracking-widest text-slate-500 uppercase">
+                                    TRAININGSBILD <span id="scan-id">#RT-101</span>
+                                </div>
+                                <div id="scan-topic" class="text-xs font-semibold text-slate-700 mt-0.5">
+                                    Kategorie: Erstes Mal-Rechnen
+                                </div>
+                            </div>
+                            <div class="px-2 py-0.5 border-2 border-red-600/80 text-red-700 font-mono text-[10px] sm:text-xs font-extrabold uppercase tracking-wider rounded rotate-2 select-none">
+                                RECHENTURM-ARCHIV • FEHLERHAFT
+                            </div>
+                        </div>
+
+                        <div class="my-3 sm:my-4 text-center relative">
+                            <p class="text-[11px] font-mono text-slate-500 mb-1.5">GESCANNTES SCHÜLER-ERGEBNIS (FALSCH):</p>
+                            <div class="inline-block bg-white/90 px-5 py-2.5 rounded-xl border border-slate-300 shadow-sm relative">
+                                <span id="scan-equation" class="font-hand text-3xl sm:text-5xl font-bold text-slate-900 tracking-wide">
+                                    4 × 3 = <span class="text-red-600 line-through decoration-4 decoration-red-500">7</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-800/95 text-slate-100 rounded-xl p-2.5 sm:p-3 border border-slate-700 shadow-inner">
+                            <div class="flex items-center gap-2 text-[11px] font-mono text-yolk mb-0.5">
+                                <span>🤖 KI-LOGIK DES RECHENWERKS:</span>
+                            </div>
+                            <p id="scan-ai-thought" class="text-xs sm:text-sm italic text-slate-200 leading-snug">
+                                „4 × 3 = 7, weil 4 + 3 = 7! Ein schräges Plus ist doch bestimmt das Gleiche!“
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Rechte Spalte: Eingabe -->
+                <div class="lg:col-span-5 bg-board-panel border border-board-border rounded-2xl p-4 flex flex-col justify-between shadow-xl">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-mono font-bold text-emerald-400 uppercase tracking-wider">
+                                &gt;_ KORREKTUR-EINGABE
+                            </span>
+                            <span id="attempt-indicator" class="text-xs font-mono text-slate-400">
+                                Bereit
+                            </span>
+                        </div>
+
+                        <p class="text-sm sm:text-base font-semibold text-white mb-3">
+                            Was ist das richtige Ergebnis für <span id="prompt-math-clean" class="font-mono text-emerald-300 bg-board-dark px-2 py-0.5 rounded">4 × 3</span>?
+                        </p>
+
+                        <form id="answer-form" onsubmit="handleAnswerSubmit(event)" class="space-y-2.5">
+                            <div>
+                                <label for="answer-input" class="sr-only">Richtiges Ergebnis</label>
+                                <input 
+                                    type="number" 
+                                    id="answer-input" 
+                                    inputmode="numeric"
+                                    placeholder="Richtige Zahl eingeben..." 
+                                    autocomplete="off"
+                                    required
+                                    class="w-full bg-board-dark border-2 border-board-border focus:border-emerald-400 focus:outline-none rounded-xl px-4 py-2.5 text-xl sm:text-2xl font-mono font-bold text-white placeholder:text-slate-500 placeholder:text-sm transition"
+                                >
+                            </div>
+
+                            <button 
+                                type="submit" 
+                                id="btn-submit"
+                                class="btn-retro w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                                <span>Korrigieren & KI trainieren</span>
+                                <span class="text-xs font-mono bg-slate-950/20 px-1.5 py-0.5 rounded">[ENTER]</span>
+                            </button>
+                        </form>
+
+                        <div id="feedback-box" class="hidden mt-3 rounded-xl p-3 border text-sm animate-pop">
+                            <div class="flex items-center gap-2 font-bold mb-1" id="feedback-title"></div>
+                            <p id="feedback-explanation" class="text-xs leading-relaxed opacity-95"></p>
+                        </div>
+                    </div>
+
+                    <div class="mt-3 pt-2.5 border-t border-board-border/60">
+                        <button 
+                            type="button"
+                            id="btn-next" 
+                            onclick="nextTask()" 
+                            class="hidden btn-retro w-full py-2.5 px-4 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                            <span id="btn-next-label">Nächstes Trainingsbild</span>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                        </button>
+                        <p id="hint-footer" class="text-[11px] font-mono text-slate-400 text-center">
+                            [ENTER] = Prüfen • [PFEILTASTEN] = Laufen • [LEERTASTE] = 3D-Sprung / Salto
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================================
+             ANSICHT 3: KAPITEL-ABSCHLUSS
+             ========================================== -->
+        <section id="screen-summary" class="hidden animate-pop">
+            <div class="bg-board-panel border-2 border-emerald-400/50 rounded-2xl p-5 sm:p-6 shadow-2xl text-center max-w-2xl mx-auto">
+                <div id="summary-stars" class="flex items-center justify-center gap-2 text-3xl sm:text-4xl mb-2">
+                    <span>⭐</span><span>⭐</span><span>⭐</span>
+                </div>
+
+                <span id="summary-badge" class="inline-block px-3 py-1 rounded-full text-xs font-mono font-bold bg-emerald-500/20 text-emerald-300 mb-2">
+                    KAPITEL 01 ABGESCHLOSSEN • 100%
+                </span>
+                <h2 id="summary-title" class="text-xl sm:text-2xl font-extrabold text-white mb-1.5">
+                    Rechenturm-Pausenhalle erfolgreich repariert!
+                </h2>
+                <p id="summary-subtitle" class="text-slate-300 text-xs sm:text-sm mb-4">
+                    Dotter der Otter jubelt vor dem Rechenturm!
+                </p>
+
+                <div class="grid grid-cols-3 gap-3 mb-5 font-mono">
+                    <div class="bg-board-dark border border-board-border rounded-xl p-2.5">
+                        <div class="text-[11px] text-slate-400">KAPITEL-PUNKTE</div>
+                        <div id="summary-score" class="text-lg sm:text-xl font-bold text-emerald-400 mt-0.5">0</div>
+                    </div>
+                    <div class="bg-board-dark border border-board-border rounded-xl p-2.5">
+                        <div class="text-[11px] text-slate-400">TREFFERQUOTE</div>
+                        <div id="summary-accuracy" class="text-lg sm:text-xl font-bold text-cyan-400 mt-0.5">100%</div>
+                    </div>
+                    <div class="bg-board-dark border border-board-border rounded-xl p-2.5">
+                        <div class="text-[11px] text-slate-400">RECHENTURM-NOTE</div>
+                        <div id="summary-grade" class="text-lg sm:text-xl font-bold text-yolk mt-0.5">1+</div>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                    <button id="btn-next-chapter" onclick="startChapter(2)" class="btn-retro py-3 px-5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center gap-2 cursor-pointer">
+                        <span>Weiter zu Kapitel 2 (Rechenturm-Sternwarte)</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                    </button>
+                    <button onclick="showMenu()" class="btn-retro py-3 px-5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 font-bold text-sm sm:text-base cursor-pointer">
+                        Zurück zum Startbildschirm
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="w-full max-w-7xl text-center text-[11px] font-mono text-slate-500 mt-3 pt-2 border-t border-board-border/40">
+        Rechenwerk 3D • Der Rechenturm (4 Ebenen & Sternwarte) • Dotter der Otter
+    </footer>
+
+    <script>
+        /**
+         * =========================================================================
+         * 1. WEB AUDIO API SOUND-GENERATOR
+         * =========================================================================
+         */
+        const SoundFX = {
+            ctx: null,
+            muted: false,
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContext) this.ctx = new AudioContext();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+            },
+
+            playJump(isDouble = false) {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = isDouble ? 'triangle' : 'sine';
+                osc.frequency.setValueAtTime(isDouble ? 360 : 230, now);
+                osc.frequency.exponentialRampToValueAtTime(isDouble ? 760 : 490, now + 0.17);
+                gain.gain.setValueAtTime(0.13, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            },
+
+            playSuccess() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    const now = this.ctx.currentTime + idx * 0.065;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.26);
+                });
+            },
+
+            playError() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(190, now);
+                osc.frequency.linearRampToValueAtTime(130, now + 0.22);
+                gain.gain.setValueAtTime(0.09, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            }
+        };
+
+        function toggleSound() {
+            SoundFX.muted = !SoundFX.muted;
+            document.getElementById('btn-sound').textContent = SoundFX.muted ? '🔇' : '🔊';
+            if (!SoundFX.muted) SoundFX.playJump(false);
+        }
+
+        /**
+         * =========================================================================
+         * 2. RECHENWERK KERN-DATENBANK (Kapitel 1 & 2)
+         * =========================================================================
+         */
+        const FLOOR_H = 4.2;
+
+        const CHAPTERS = {
+            1: {
+                title: "Kapitel 01: Grundlagen & Erstes Mal-Training (Ebene 1 • Rechenturm-PZ)",
+                tasks: [
+                    { id: "#RT-101", topic: "Erstes Mal-Rechnen", expression: "4 × 3", wrongAnswer: 7, correctAnswer: 12, aiThought: "„KI-Logik: 4 × 3 = 7, weil 4 + 3 = 7! Plus und Mal verwechselt!“", explanation: "4 × 3 bedeutet 4 + 4 + 4 = 12.", targetPos: { x: 0, y: 0, z: -7.4 } },
+                    { id: "#RT-102", topic: "Addition mit Übertrag", expression: "36 + 27", wrongAnswer: 53, correctAnswer: 63, aiThought: "„KI-Logik: 30 + 20 = 50 und 6 + 7 = 13. Eins vergessen: 53!“", explanation: "6 + 7 = 13, Zehner übertragen: 50 + 13 = 63.", targetPos: { x: -4.4, y: 0, z: -6.4 } },
+                    { id: "#RT-103", topic: "5er-Reihe", expression: "5 × 6", wrongAnswer: 11, correctAnswer: 30, aiThought: "„KI-Logik: 5 und 6 nebeneinander ist 11!“", explanation: "5 × 6 = 30.", targetPos: { x: -4.6, y: 0, z: -10.2 } },
+                    { id: "#RT-104", topic: "Subtraktion", expression: "62 − 28", wrongAnswer: 46, correctAnswer: 34, aiThought: "„KI-Logik: 6-2=4 und 8-2=6. Macht 46!“", explanation: "62 − 20 = 42, minus 8 = 34.", targetPos: { x: 4.4, y: 0, z: -5.8 } },
+                    { id: "#RT-105", topic: "3er-Reihe", expression: "3 × 8", wrongAnswer: 21, correctAnswer: 24, aiThought: "„KI-Logik: Stand im Fundbüro 3 × 8 = 21!“", explanation: "3 × 8 = 24.", targetPos: { x: 0, y: 0, z: -7.4 } }
+                ]
+            },
+            2: {
+                title: "Kapitel 02: Einmaleins-Chaos & Punkt-vor-Strich (Ebene 4 • Rechenturm-Sternwarte)",
+                tasks: [
+                    { id: "#RT-201", topic: "Großes Einmaleins", expression: "7 × 8", wrongAnswer: 54, correctAnswer: 56, aiThought: "„KI-Logik: 7 × 8 = 54 stand in vier Heften!“", explanation: "7 × 8 = 56.", targetPos: { x: 1.2, y: 12.6, z: -6.4 } },
+                    { id: "#RT-202", topic: "Punkt vor Strich", expression: "3 + 4 × 2", wrongAnswer: 14, correctAnswer: 11, aiThought: "„KI-Logik: Von links nach rechts: 3+4=7, mal 2 ist 14!“", explanation: "Erst 4×2=8, dann 3+8=11.", targetPos: { x: -4.5, y: 12.6, z: -6.0 } },
+                    { id: "#RT-203", topic: "9er-Reihe", expression: "9 × 6", wrongAnswer: 63, correctAnswer: 54, aiThought: "„KI-Logik: 9×6 und 9×7 sind beide 63!“", explanation: "9 × 6 = 54.", targetPos: { x: -1.5, y: 12.6, z: -5.8 } },
+                    { id: "#RT-204", topic: "Punkt vor Strich mit Minus", expression: "20 − 3 × 5", wrongAnswer: 85, correctAnswer: 5, aiThought: "„KI-Logik: 20 minus 3 ist 17, mal 5 sind 85!“", explanation: "Erst 3×5=15, dann 20−15=5.", targetPos: { x: 4.5, y: 12.6, z: -6.0 } },
+                    { id: "#RT-205", topic: "Zehner-Multiplikation", expression: "12 × 4", wrongAnswer: 42, correctAnswer: 48, aiThought: "„KI-Logik: 10×4=40, die 2 hinten dran: 42!“", explanation: "10×4=40 plus 2×4=8 ergibt 48.", targetPos: { x: 1.2, y: 12.6, z: -6.4 } }
+                ]
+            }
+        };
+
+        /**
+         * =========================================================================
+         * 3. THREE.JS 3D-WELT (Der Rechenturm – 4 Ebenen + Sternwarte)
+         * =========================================================================
+         */
+        const container = document.getElementById('three-container');
+        let scene, camera, renderer;
+        let ambientLight, dirLight, hemiLight, neonPointLight;
+        let buildingGroup, windowsMeshList = [], holoTerminalGroup, holoRingMesh;
+        let leftSlidingDoor, rightSlidingDoor, interiorHoloCore;
+        let station7Roof, cdk20Telescope, solarSystemGroup, towerBeacon, starField;
+        let celestronTelescopes = [];
+        let chapterPortals = [];
+        const portalState = {
+            activeId: null,
+            charge: 0,
+            lockedId: null
+        };
+        let frontFacadeMats = [];
+        let frontFacadeGroup = null;
+        let doorOpenAmount = 0;
+        let roofOpenAmount = 0;
+        let currentFloorId = 'yard';
+        let lastInteriorHintZone = '';
+        let isStageExpanded = false;
+        let otterGroup, otterBodyPivot, otterHeadGroup, otterTailGroup, otterLeftLeg, otterRightLeg, otterLeftArm, otterRightArm;
+        let otterSkinParts = { cyber: null, astro: null, gold: null };
+        let particles3D = [];
+
+        const cameraModes = ['Verfolger', 'Turm-Panorama', 'Nahaufnahme'];
+        let currentCamModeIdx = 0;
+        let camYaw = 0.0;
+        let camPitch = 0.34;
+        let isDraggingCam = false;
+        let prevMouse = { x: 0, y: 0 };
+
+        const otter3D = {
+            x: 0,
+            y: 0,
+            groundY: 0,
+            z: 4.8,
+            vy: 0,
+            gravity: 26,
+            jumpForce: 10.8,
+            moveSpeed: 5.4,
+            isGrounded: true,
+            jumpsRemaining: 2,
+            targetPos: null,
+            facingAngle: 0,
+            walkPhase: 0,
+            tailPhase: 0,
+            flipAngle: 0,
+            isFlipping: false,
+            scaleX: 1,
+            scaleY: 1,
+            scaleZ: 1,
+            state: 'idle',
+            stateTimer: 0,
+            headShake: 0,
+            skin: 'classic',
+            superJump: false
+        };
+
+        const keysPressed = {};
+        const virtualMove = { left: false, right: false, forward: false, backward: false };
+
+        // Admin-State (sowohl über Button als auch über 2 Doppelsprünge am Eingang erreichbar)
+        const adminTrigger = {
+            entranceZoneDoubleJumps: 0,
+            authenticated: false
+        };
+
+        function createCFGSignTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(0, 0, 1024, 256);
+
+            const grad = ctx.createLinearGradient(0, 0, 0, 256);
+            grad.addColorStop(0, '#facc15');
+            grad.addColorStop(1, '#f97316');
+            ctx.fillStyle = grad;
+            ctx.fillRect(28, 28, 26, 200);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 64px Inter, sans-serif';
+            ctx.fillText('RECHENTURM', 82, 118);
+
+            ctx.fillStyle = '#facc15';
+            ctx.font = 'bold 26px "JetBrains Mono", monospace';
+            ctx.fillText('MINT-ZENTRUM • 4 EBENEN • STERNWARTE', 82, 178);
+
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(8, 8, 1008, 240);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        function createConcreteTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(0, 0, 256, 256);
+            for (let i = 0; i < 1800; i++) {
+                const x = Math.random() * 256;
+                const y = Math.random() * 256;
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.09)';
+                ctx.fillRect(x, y, 3, 2);
+            }
+            ctx.strokeStyle = 'rgba(30,41,59,0.22)';
+            ctx.lineWidth = 2;
+            for (let y = 0; y < 256; y += 64) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(256, y);
+                ctx.stroke();
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(4, 2);
+            return tex;
+        }
+
+        function createPavingTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(0, 0, 512, 512);
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 3;
+            const step = 64;
+            for (let x = 0; x <= 512; x += step) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
+            }
+            for (let y = 0; y <= 512; y += step) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+            }
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
+            ctx.fillRect(0, 248, 512, 16);
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(8, 8);
+            return tex;
+        }
+
+        function createInteriorFloorTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(0, 0, 512, 512);
+            const tile = 64;
+            for (let y = 0; y < 512; y += tile) {
+                for (let x = 0; x < 512; x += tile) {
+                    if (((x + y) / tile) % 2 === 0) {
+                        ctx.fillStyle = '#7c8ea4';
+                        ctx.fillRect(x, y, tile, tile);
+                    }
+                }
+            }
+            ctx.strokeStyle = 'rgba(30,41,59,0.35)';
+            ctx.lineWidth = 2;
+            for (let i = 0; i <= 512; i += tile) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(5, 3);
+            return tex;
+        }
+
+        function createChalkboardTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#143d2c';
+            ctx.fillRect(0, 0, 1024, 512);
+
+            ctx.strokeStyle = '#92400e';
+            ctx.lineWidth = 24;
+            ctx.strokeRect(12, 12, 1000, 488);
+
+            ctx.fillStyle = 'rgba(255,255,255,0.92)';
+            ctx.font = 'bold 48px "JetBrains Mono", monospace';
+            ctx.fillText('RECHENTURM MATHE-TAFEL • MINT', 60, 95);
+
+            ctx.fillStyle = '#fef08a';
+            ctx.font = 'bold 54px Inter, sans-serif';
+            ctx.fillText('4 × 3 = 12   ✓', 60, 195);
+            ctx.fillText('3 + 4 × 2 = 11', 60, 280);
+
+            ctx.fillStyle = '#7dd3fc';
+            ctx.font = 'bold 40px "JetBrains Mono", monospace';
+            ctx.fillText('MERKE: PUNKT VOR STRICH!', 60, 365);
+
+            ctx.fillStyle = '#facc15';
+            ctx.font = 'bold 34px Inter, sans-serif';
+            ctx.fillText('🦦 Dotter der Otter hilft der KI!', 60, 440);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        function createTerminalScreenTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#061a14';
+            ctx.fillRect(0, 0, 512, 256);
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = 8;
+            ctx.strokeRect(8, 8, 496, 240);
+
+            ctx.fillStyle = '#34d399';
+            ctx.font = 'bold 34px "JetBrains Mono", monospace';
+            ctx.fillText('RECHENWERK KI v3.0', 34, 70);
+
+            ctx.fillStyle = '#facc15';
+            ctx.font = 'bold 26px "JetBrains Mono", monospace';
+            ctx.fillText('> STATUS: KALIBRIERUNG', 34, 130);
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = '22px "JetBrains Mono", monospace';
+            ctx.fillText('> RECHENTURM MINT-LAB', 34, 180);
+            ctx.fillText('> DOTTER DER OTTER ONLINE', 34, 218);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        function createBadgeTexture(line1, line2, bgColor, borderColor, textColor) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 192;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = bgColor;
+            ctx.fillRect(0, 0, 512, 192);
+            ctx.strokeStyle = borderColor;
+            ctx.lineWidth = 10;
+            ctx.strokeRect(8, 8, 496, 176);
+
+            ctx.fillStyle = textColor;
+            ctx.textAlign = 'center';
+            ctx.font = 'bold 44px "JetBrains Mono", monospace';
+            ctx.fillText(line1, 256, 86, 464);
+            if (line2) {
+                ctx.fillStyle = '#e2e8f0';
+                ctx.font = 'bold 26px Inter, sans-serif';
+                ctx.fillText(line2, 256, 142, 464);
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        function initThreeWorld() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x7dd3fc);
+            scene.fog = new THREE.FogExp2(0x7dd3fc, 0.015);
+
+            const width = container.clientWidth || 800;
+            const height = container.clientHeight || 300;
+            camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 150);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.insertBefore(renderer.domElement, container.firstChild);
+
+            hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.52);
+            scene.add(hemiLight);
+
+            ambientLight = new THREE.AmbientLight(0xffffff, 0.22);
+            scene.add(ambientLight);
+
+            dirLight = new THREE.DirectionalLight(0xfffbeb, 0.78);
+            dirLight.position.set(14, 24, 16);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            dirLight.shadow.camera.near = 2;
+            dirLight.shadow.camera.far = 65;
+            const d = 18;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            scene.add(dirLight);
+
+            neonPointLight = new THREE.PointLight(0x38bdf8, 0, 22);
+            neonPointLight.position.set(0, 4.5, 4);
+            scene.add(neonPointLight);
+
+            buildCFGCampus();
+            buildOtter3D();
+            buildHoloTerminal();
+            buildChapterStartZones();
+
+            renderer.domElement.style.touchAction = 'none';
+            renderer.domElement.addEventListener('pointerdown', (e) => {
+                if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+                    document.activeElement.blur();
+                }
+                isDraggingCam = true;
+                prevMouse.x = e.clientX;
+                prevMouse.y = e.clientY;
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!isDraggingCam) return;
+                const dx = e.clientX - prevMouse.x;
+                const dy = e.clientY - prevMouse.y;
+                prevMouse.x = e.clientX;
+                prevMouse.y = e.clientY;
+                camYaw -= dx * 0.007;
+                camPitch = Math.max(0.12, Math.min(0.85, camPitch + dy * 0.005));
+            });
+
+            window.addEventListener('pointerup', () => { isDraggingCam = false; });
+            window.addEventListener('pointercancel', () => {
+                isDraggingCam = false;
+                virtualMove.left = virtualMove.right = virtualMove.forward = virtualMove.backward = false;
+            });
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function createStarChartTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#070b1a';
+            ctx.fillRect(0, 0, 512, 256);
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(6, 6, 500, 244);
+
+            // Sterne & Sternbild-Linien
+            const pts = [[70, 95], [130, 70], [185, 110], [235, 95], [275, 145], [340, 115], [410, 80], [445, 145]];
+            ctx.strokeStyle = 'rgba(56,189,248,0.55)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            pts.forEach(([x, y], idx) => idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+            ctx.stroke();
+            for (let i = 0; i < 60; i++) {
+                ctx.fillStyle = i % 5 === 0 ? '#facc15' : '#e0f2fe';
+                ctx.beginPath();
+                ctx.arc(Math.random() * 480 + 16, Math.random() * 190 + 35, Math.random() * 2 + 0.8, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            pts.forEach(([x, y]) => {
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = 'bold 20px "JetBrains Mono", monospace';
+            ctx.fillText('ASTRO-KURSRAUM 327 • DADOS SPEKTROSKOPIE', 24, 34, 464);
+            ctx.fillStyle = '#34d399';
+            ctx.font = 'bold 17px "JetBrains Mono", monospace';
+            ctx.fillText('LIVE LINK: PLANEWAVE CDK 20 (50cm) + 6x CELESTRON C11', 24, 232, 464);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        function addStairFlight(parent, xCenter, yBottom, yTop, zStart, zEnd, stepsCount, concreteMat, trimMat, railMat) {
+            const width = 2.6;
+            const totalZ = zEnd - zStart; // negativ (nach hinten ansteigend)
+            const totalY = yTop - yBottom;
+            const stepDepth = Math.abs(totalZ) / stepsCount;
+            const stepRise = totalY / stepsCount;
+
+            for (let i = 0; i < stepsCount; i++) {
+                const h = (i + 1) * stepRise;
+                const zPos = zStart - (i + 0.5) * stepDepth;
+                const step = new THREE.Mesh(
+                    new THREE.BoxGeometry(width, stepRise + 0.04, stepDepth + 0.04),
+                    concreteMat
+                );
+                step.position.set(xCenter, yBottom + h - stepRise * 0.5, zPos);
+                step.castShadow = true;
+                step.receiveShadow = true;
+                parent.add(step);
+
+                const edge = new THREE.Mesh(
+                    new THREE.BoxGeometry(width + 0.02, 0.045, 0.07),
+                    trimMat
+                );
+                edge.position.set(xCenter, yBottom + h + 0.01, zPos + stepDepth * 0.45);
+                parent.add(edge);
+            }
+
+            // Schräge Treppengeländer links & rechts
+            const slopeLen = Math.hypot(totalZ, totalY);
+            const pitch = Math.atan2(totalY, Math.abs(totalZ));
+            const midZ = (zStart + zEnd) * 0.5;
+            const midY = (yBottom + yTop) * 0.5 + 0.95;
+            for (const side of [-width * 0.48, width * 0.48]) {
+                const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, slopeLen), railMat);
+                rail.position.set(xCenter + side, midY, midZ);
+                rail.rotation.x = pitch;
+                parent.add(rail);
+            }
+        }
+
+        function addFloorSlabWithCutout(parent, yPos, floorMat, cutoutSide) {
+            // Gesamtfläche x: -11.7..11.7 (Breite 23.4), z: -13.3..-1.85 (Tiefe 11.45)
+            // Treppenloch auf cutoutSide ('right': x 8.5..11.7, 'left': x -11.7..-8.5) in z: -11.4..-4.4
+            const thickness = 0.24;
+            const yCenter = yPos - thickness * 0.5;
+
+            const addPiece = (x1, x2, z1, z2) => {
+                const w = x2 - x1;
+                const d = z2 - z1;
+                const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, thickness, d), floorMat);
+                mesh.position.set((x1 + x2) * 0.5, yCenter, (z1 + z2) * 0.5);
+                mesh.receiveShadow = true;
+                parent.add(mesh);
+            };
+
+            if (cutoutSide === 'right') {
+                // Großer Hauptteil links vom Treppenloch
+                addPiece(-11.75, 8.5, -13.35, -1.8);
+                // Vorderer Podest-Streifen vor dem Treppenloch
+                addPiece(8.5, 11.75, -4.4, -1.8);
+                // Hinteres Treppenpodest (Ankunft oben)
+                addPiece(8.5, 11.75, -13.35, -11.4);
+            } else if (cutoutSide === 'left') {
+                // Großer Hauptteil rechts vom Treppenloch
+                addPiece(-8.5, 11.75, -13.35, -1.8);
+                // Vorderer Podest-Streifen
+                addPiece(-11.75, -8.5, -4.4, -1.8);
+                // Hinteres Treppenpodest
+                addPiece(-11.75, -8.5, -13.35, -11.4);
+            } else {
+                addPiece(-11.75, 11.75, -13.35, -1.8);
+            }
+        }
+
+        function addCutoutRailing(parent, yPos, cutoutSide, railMat) {
+            // Schutzgeländer entlang der offenen Innenseite des Treppenlochs
+            const xEdge = cutoutSide === 'right' ? 8.48 : -8.48;
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, 7.0), railMat);
+            bar.position.set(xEdge, yPos + 0.95, -7.9);
+            parent.add(bar);
+            const midBar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 7.0), railMat);
+            midBar.position.set(xEdge, yPos + 0.5, -7.9);
+            parent.add(midBar);
+            for (const pz of [-4.45, -6.7, -9.1, -11.35]) {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.0, 0.09), railMat);
+                post.position.set(xEdge, yPos + 0.5, pz);
+                parent.add(post);
+            }
+        }
+
+        function buildCFGCampus() {
+            buildingGroup = new THREE.Group();
+            scene.add(buildingGroup);
+            frontFacadeMats = [];
+            celestronTelescopes = [];
+
+            const concreteTex = createConcreteTexture();
+            const pavingTex = createPavingTexture();
+            const interiorFloorTex = createInteriorFloorTexture();
+
+            // =========================================================================
+            // 0. UMGEBUNG: SCHULHOF (JUNG-STILLING-WEG 45), BERGISCHES GRÜN & FERNMELDETURM
+            // =========================================================================
+            const ground = new THREE.Mesh(
+                new THREE.PlaneGeometry(110, 110),
+                new THREE.MeshStandardMaterial({ map: pavingTex, roughness: 0.85 })
+            );
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            buildingGroup.add(ground);
+
+            const grass = new THREE.Mesh(
+                new THREE.RingGeometry(20, 68, 36),
+                new THREE.MeshStandardMaterial({ color: 0x2e6f40, roughness: 0.92 })
+            );
+            grass.rotation.x = -Math.PI / 2;
+            grass.position.y = 0.01;
+            buildingGroup.add(grass);
+
+            // Bäume rund um das Schulzentrum Süd (Küllenhahn)
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
+            const treeLeafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 });
+            for (const [tx, tz, sc] of [[-18, 4, 1.1], [-22, -6, 1.3], [-16, 11, 0.95], [18, 5, 1.15], [22, -7, 1.25], [16, 12, 1.0], [-14, -19, 1.4], [15, -20, 1.3]]) {
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28 * sc, 0.38 * sc, 2.6 * sc, 8), trunkMat);
+                trunk.position.set(tx, 1.3 * sc, tz);
+                buildingGroup.add(trunk);
+                const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7 * sc, 0), treeLeafMat);
+                crown.position.set(tx, 3.3 * sc, tz);
+                crown.castShadow = true;
+                buildingGroup.add(crown);
+            }
+
+            // Fernmeldeturm Küllenhahn (Jung-Stilling-Weg 54, direkt in Nachbarschaft des CFG!)
+            const towerGroup = new THREE.Group();
+            towerGroup.position.set(-28, 0, -34);
+            const towerConcrete = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.7 });
+            const towerRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
+            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.85, 30, 14), towerConcrete);
+            shaft.position.y = 15;
+            towerGroup.add(shaft);
+            for (const [py, pr] of [[22, 2.9], [25, 2.3], [28, 1.7]]) {
+                const plat = new THREE.Mesh(new THREE.CylinderGeometry(pr, pr * 0.85, 0.85, 16), towerConcrete);
+                plat.position.y = py;
+                towerGroup.add(plat);
+            }
+            const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.38, 11, 10), towerRed);
+            mast.position.y = 35.5;
+            towerGroup.add(mast);
+            towerBeacon = new THREE.Mesh(
+                new THREE.SphereGeometry(0.45, 10, 10),
+                new THREE.MeshBasicMaterial({ color: 0xff2222 })
+            );
+            towerBeacon.position.y = 41.2;
+            towerGroup.add(towerBeacon);
+            buildingGroup.add(towerGroup);
+
+            // 3D-Sternenhimmel (leuchtet stark in Sternennacht / Sunset auf dem Dach!)
+            const starCount = 850;
+            const starPos = new Float32Array(starCount * 3);
+            for (let i = 0; i < starCount; i++) {
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.random() * Math.PI * 0.49;
+                const r = 42 + Math.random() * 18;
+                starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                starPos[i * 3 + 1] = 13.5 + r * Math.cos(phi);
+                starPos[i * 3 + 2] = -6 + r * Math.sin(phi) * Math.sin(theta);
+            }
+            const starGeo = new THREE.BufferGeometry();
+            starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+            const starMat = new THREE.PointsMaterial({ color: 0xfef9c3, size: 1.25, transparent: true, opacity: 0.0 });
+            starField = new THREE.Points(starGeo, starMat);
+            scene.add(starField);
+
+            // Materialien (inkl. der 4 echten CFG-/Schulzentrum-Süd-Kernfarben: Grün, Gelb, Rot, Blau!)
+            const concreteMat = new THREE.MeshStandardMaterial({ map: concreteTex, color: 0xcbd5e1, roughness: 0.8 });
+            const frontConcreteMat = new THREE.MeshStandardMaterial({ map: concreteTex, color: 0xcbd5e1, roughness: 0.8, transparent: true, opacity: 1 });
+            const interiorWallMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.9 });
+            const floorTileMat = new THREE.MeshStandardMaterial({ map: interiorFloorTex, roughness: 0.58 });
+            const roofDeckMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.88 });
+
+            const cfgYellow = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45 });
+            const frontYellow = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45, transparent: true, opacity: 1 });
+            const cfgOrange = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45 });
+            const cfgGreen = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.5 });
+            const cfgRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
+            const cfgBlue = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.5 });
+            const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.25, roughness: 0.15, metalness: 0.55, transparent: true, opacity: 0.58 });
+            const doorGlassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.2, roughness: 0.1, metalness: 0.4, transparent: true, opacity: 0.4 });
+            const darkFrameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.4 });
+            const railMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.55, roughness: 0.35 });
+            const woodMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.7 });
+            const metalLegMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 });
+
+            windowsMeshList.push(glassMat);
+            frontFacadeMats.push(frontConcreteMat, frontYellow);
+
+            const totalBuildingH = FLOOR_H * 3; // 12.6m (3 Vollgeschosse + begehbares Süddach auf 12.6m)
+
+            // =========================================================================
+            // 1. AUSSENHÜLLE DES SCHULZENTRUMS SÜD (x -12..12, z -13.5..-1.75, y 0..12.6)
+            // =========================================================================
+            // Seitenwände & Rückwand über alle 3 Geschosse
+            const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.5, totalBuildingH, 11.75), concreteMat);
+            leftWall.position.set(-11.8, totalBuildingH * 0.5, -7.625);
+            leftWall.castShadow = true;
+            leftWall.receiveShadow = true;
+            buildingGroup.add(leftWall);
+
+            const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.5, totalBuildingH, 11.75), concreteMat);
+            rightWall.position.set(11.8, totalBuildingH * 0.5, -7.625);
+            rightWall.castShadow = true;
+            rightWall.receiveShadow = true;
+            buildingGroup.add(rightWall);
+
+            const backWall = new THREE.Mesh(new THREE.BoxGeometry(24.1, totalBuildingH, 0.5), concreteMat);
+            backWall.position.set(0, totalBuildingH * 0.5, -13.45);
+            backWall.castShadow = true;
+            backWall.receiveShadow = true;
+            buildingGroup.add(backWall);
+
+            // Helle Innenwandflächen für alle 3 Innen-Ebenen
+            for (let fl = 0; fl < 3; fl++) {
+                const yMid = fl * FLOOR_H + FLOOR_H * 0.5;
+                const bInner = new THREE.Mesh(new THREE.PlaneGeometry(23.1, FLOOR_H - 0.1), interiorWallMat);
+                bInner.position.set(0, yMid, -13.18);
+                buildingGroup.add(bInner);
+
+                const lInner = new THREE.Mesh(new THREE.PlaneGeometry(11.3, FLOOR_H - 0.1), interiorWallMat);
+                lInner.rotation.y = Math.PI / 2;
+                lInner.position.set(-11.52, yMid, -7.6);
+                buildingGroup.add(lInner);
+
+                const rInner = new THREE.Mesh(new THREE.PlaneGeometry(11.3, FLOOR_H - 0.1), interiorWallMat);
+                rInner.rotation.y = -Math.PI / 2;
+                rInner.position.set(11.52, yMid, -7.6);
+                buildingGroup.add(rInner);
+
+                // CFG-Kernfarben-Leiste je Etage (E1: Gelb/Orange, E2: Grün, E3: Blau)
+                const trimMat = fl === 0 ? cfgOrange : (fl === 1 ? cfgGreen : cfgBlue);
+                const backTrim = new THREE.Mesh(new THREE.BoxGeometry(23.0, 0.28, 0.08), trimMat);
+                backTrim.position.set(0, fl * FLOOR_H + 0.16, -13.14);
+                buildingGroup.add(backTrim);
+
+                // Deckenleuchten & angenehmes Innenlicht je Ebene
+                for (const lx of [-6.0, 0, 6.0]) {
+                    const panel = new THREE.Mesh(
+                        new THREE.BoxGeometry(2.6, 0.09, 0.7),
+                        new THREE.MeshBasicMaterial({ color: 0xfef3c7 })
+                    );
+                    panel.position.set(lx, (fl + 1) * FLOOR_H - 0.28, -7.5);
+                    buildingGroup.add(panel);
+                }
+                const floorLight = new THREE.PointLight(0xfff7ed, 0.16, 22);
+                floorLight.position.set(0, fl * FLOOR_H + 3.4, -7.5);
+                buildingGroup.add(floorLight);
+            }
+
+            // Vorderfassade in eigener Cutaway-Gruppe (blendet sich sauber aus, sobald Dotter in Ebene 1–3 ist)
+            frontFacadeGroup = new THREE.Group();
+            buildingGroup.add(frontFacadeGroup);
+
+            // Vorderwand Ebene 1 (mit großer begehbarer Eingangstür x -2.2..2.2)
+            const frontLeft1 = new THREE.Mesh(new THREE.BoxGeometry(9.8, FLOOR_H, 0.4), frontConcreteMat);
+            frontLeft1.position.set(-7.1, FLOOR_H * 0.5, -1.75);
+            frontLeft1.castShadow = true;
+            frontFacadeGroup.add(frontLeft1);
+
+            const frontRight1 = new THREE.Mesh(new THREE.BoxGeometry(9.8, FLOOR_H, 0.4), frontConcreteMat);
+            frontRight1.position.set(7.1, FLOOR_H * 0.5, -1.75);
+            frontRight1.castShadow = true;
+            frontFacadeGroup.add(frontRight1);
+
+            const frontLintel1 = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.05, 0.4), frontConcreteMat);
+            frontLintel1.position.set(0, 3.68, -1.75);
+            frontFacadeGroup.add(frontLintel1);
+
+            // Vorderwände Ebene 2 & 3 (transparent ausblendbar wenn Dotter drinnen steht!)
+            for (const fl of [1, 2]) {
+                const yMid = fl * FLOOR_H + FLOOR_H * 0.5;
+                // Obere und untere Beton-Brüstung mit breitem Fensterband dazwischen (70er-Schulzentrum-Süd-Optik)
+                const spandrelBottom = new THREE.Mesh(new THREE.BoxGeometry(24.0, 1.15, 0.36), frontConcreteMat);
+                spandrelBottom.position.set(0, fl * FLOOR_H + 0.58, -1.75);
+                frontFacadeGroup.add(spandrelBottom);
+
+                const spandrelTop = new THREE.Mesh(new THREE.BoxGeometry(24.0, 0.85, 0.36), frontConcreteMat);
+                spandrelTop.position.set(0, (fl + 1) * FLOOR_H - 0.42, -1.75);
+                frontFacadeGroup.add(spandrelTop);
+
+                const windowBand = new THREE.Mesh(new THREE.BoxGeometry(23.2, 2.2, 0.1), glassMat);
+                windowBand.position.set(0, yMid + 0.12, -1.75);
+                frontFacadeGroup.add(windowBand);
+            }
+
+            // 70er-Jahre Fassaden-Bänder NUR als Außen-Zierleisten (verdecken keine Innenböden & nicht das Sternwartendach!)
+            const addPerimeterBand = (yBand, mat) => {
+                const fStrip = new THREE.Mesh(new THREE.BoxGeometry(24.4, 0.45, 0.36), mat);
+                fStrip.position.set(0, yBand, -1.62);
+                frontFacadeGroup.add(fStrip);
+                const lStrip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.45, 12.1), mat);
+                lStrip.position.set(-12.06, yBand, -7.625);
+                buildingGroup.add(lStrip);
+                const rStrip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.45, 12.1), mat);
+                rStrip.position.set(12.06, yBand, -7.625);
+                buildingGroup.add(rStrip);
+                const bStrip = new THREE.Mesh(new THREE.BoxGeometry(24.4, 0.45, 0.32), mat);
+                bStrip.position.set(0, yBand, -13.62);
+                buildingGroup.add(bStrip);
+            };
+            addPerimeterBand(FLOOR_H - 0.14, frontYellow);
+            addPerimeterBand(FLOOR_H * 2 - 0.14, cfgOrange);
+            addPerimeterBand(FLOOR_H * 3 - 0.24, cfgYellow);
+
+            // Vertikale Sichtbeton-Pfeiler + 4 bunte Treppenhaus-Farbstreifen (Grün, Gelb, Rot, Blau)
+            const coreColorMats = [cfgGreen, cfgYellow, cfgRed, cfgBlue];
+            for (let ix = -10; ix <= 10; ix += 2.5) {
+                if (Math.abs(ix) > 1.5) {
+                    const pil = new THREE.Mesh(new THREE.BoxGeometry(0.42, totalBuildingH, 0.45), frontConcreteMat);
+                    pil.position.set(ix, totalBuildingH * 0.5, -1.55);
+                    pil.castShadow = true;
+                    frontFacadeGroup.add(pil);
+                }
+            }
+            [-11.2, -5.2, 5.2, 11.2].forEach((cx, idx) => {
+                const accent = new THREE.Mesh(new THREE.BoxGeometry(0.55, totalBuildingH, 0.52), coreColorMats[idx]);
+                accent.position.set(cx, totalBuildingH * 0.5, -1.52);
+                frontFacadeGroup.add(accent);
+            });
+
+            // Haupteingang: Türrahmen, Vordach, Automatische Schiebetüren & CFG-Schild
+            const frameTop = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.16, 0.48), darkFrameMat);
+            frameTop.position.set(0, 3.16, -1.75);
+            frontFacadeGroup.add(frameTop);
+            for (const fx of [-2.22, 2.22]) {
+                const frameSide = new THREE.Mesh(new THREE.BoxGeometry(0.16, 3.2, 0.48), darkFrameMat);
+                frameSide.position.set(fx, 1.6, -1.75);
+                frontFacadeGroup.add(frameSide);
+            }
+
+            leftSlidingDoor = new THREE.Group();
+            const lGlass = new THREE.Mesh(new THREE.BoxGeometry(2.14, 3.04, 0.08), doorGlassMat);
+            const lHandle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.78, 0.16), cfgYellow);
+            lHandle.position.set(0.85, -0.05, 0);
+            leftSlidingDoor.add(lGlass, lHandle);
+            leftSlidingDoor.position.set(-1.08, 1.54, -1.75);
+            frontFacadeGroup.add(leftSlidingDoor);
+
+            rightSlidingDoor = new THREE.Group();
+            const rGlass = new THREE.Mesh(new THREE.BoxGeometry(2.14, 3.04, 0.08), doorGlassMat);
+            const rHandle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.78, 0.16), cfgYellow);
+            rHandle.position.set(-0.85, -0.05, 0);
+            rightSlidingDoor.add(rGlass, rHandle);
+            rightSlidingDoor.position.set(1.08, 1.54, -1.75);
+            frontFacadeGroup.add(rightSlidingDoor);
+
+            const canopy = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.38, 2.5), frontYellow);
+            canopy.position.set(0, 3.4, -0.55);
+            canopy.castShadow = true;
+            frontFacadeGroup.add(canopy);
+
+            const signBoard = new THREE.Mesh(
+                new THREE.BoxGeometry(8.6, 1.9, 0.24),
+                new THREE.MeshStandardMaterial({ map: createCFGSignTexture(), roughness: 0.35 })
+            );
+            signBoard.position.set(0, 5.25, -1.35);
+            frontFacadeGroup.add(signBoard);
+
+            // Eingangsmatte draußen & Ausgangsschild innen
+            const matOutside = new THREE.Mesh(
+                new THREE.PlaneGeometry(3.4, 1.2),
+                new THREE.MeshBasicMaterial({ map: createBadgeTexture('⬆ HAUPTEINGANG RECHENTURM', 'Ebene 1 • PZ & Sekretariat', '#064e3b', '#34d399', '#6ee7b7') })
+            );
+            matOutside.rotation.x = -Math.PI / 2;
+            matOutside.position.set(0, 0.03, -0.65);
+            buildingGroup.add(matOutside);
+
+            const exitSign = new THREE.Mesh(
+                new THREE.BoxGeometry(2.5, 0.55, 0.08),
+                new THREE.MeshBasicMaterial({ map: createBadgeTexture('⬇ AUSGANG', 'Rechenturm-Vorplatz', '#065f46', '#34d399', '#ffffff') })
+            );
+            exitSign.position.set(0, 3.55, -2.02);
+            exitSign.rotation.y = Math.PI;
+            frontFacadeGroup.add(exitSign);
+
+            // =========================================================================
+            // 2. EBENE 1 (y = 0.0): PAUSENZENTRUM (PZ), BIBI, SEKRETARIAT 116 & MENSA
+            // =========================================================================
+            const hallFloor1 = new THREE.Mesh(new THREE.PlaneGeometry(23.2, 11.4), floorTileMat);
+            hallFloor1.rotation.x = -Math.PI / 2;
+            hallFloor1.position.set(0, 0.025, -7.5);
+            hallFloor1.receiveShadow = true;
+            buildingGroup.add(hallFloor1);
+
+            // Zentrales Rechenwerk-KI-Terminal im PZ
+            const terminalDesk = new THREE.Mesh(
+                new THREE.BoxGeometry(3.8, 1.05, 1.5),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.3 })
+            );
+            terminalDesk.position.set(0, 0.525, -10.5);
+            terminalDesk.castShadow = true;
+            buildingGroup.add(terminalDesk);
+
+            const deskStrip = new THREE.Mesh(new THREE.BoxGeometry(3.86, 0.12, 1.56), new THREE.MeshBasicMaterial({ color: 0x34d399 }));
+            deskStrip.position.set(0, 1.04, -10.5);
+            buildingGroup.add(deskStrip);
+
+            const screenMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(2.7, 1.4, 0.12),
+                new THREE.MeshBasicMaterial({ map: createTerminalScreenTexture() })
+            );
+            screenMesh.position.set(0, 1.98, -10.85);
+            buildingGroup.add(screenMesh);
+
+            interiorHoloCore = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.42, 0),
+                new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x10b981, emissiveIntensity: 0.75, wireframe: true })
+            );
+            interiorHoloCore.position.set(0, 1.72, -10.0);
+            buildingGroup.add(interiorHoloCore);
+
+            // Erster Gang rechts (echtes CFG-Layout!): SEKRETARIAT RAUM 116
+            const sekSign = new THREE.Mesh(
+                new THREE.BoxGeometry(2.8, 0.72, 0.1),
+                new THREE.MeshBasicMaterial({ map: createBadgeTexture('SEKRETARIAT 116', 'Haupteingang • 1. Gang rechts', '#1e293b', '#facc15', '#fef08a') })
+            );
+            sekSign.position.set(5.6, 2.75, -2.06);
+            sekSign.rotation.y = Math.PI;
+            buildingGroup.add(sekSign);
+
+            const sekDesk = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.0, 0.9), woodMat);
+            sekDesk.position.set(5.6, 0.5, -3.5);
+            sekDesk.castShadow = true;
+            buildingGroup.add(sekDesk);
+
+            // Links: Die neue „Bibi“ (CFG-Schulbibliothek mit niedrigen, farbenfrohen Regalen!)
+            const bibiSign = new THREE.Mesh(
+                new THREE.BoxGeometry(3.2, 0.78, 0.1),
+                new THREE.MeshBasicMaterial({ map: createBadgeTexture('📚 RECHENTURM BIBLIOTHEK', 'Die neue „Bibi“ • 16.000 Medien', '#1e1b4b', '#f59e0b', '#fde047') })
+            );
+            bibiSign.position.set(-11.42, 2.75, -6.2);
+            bibiSign.rotation.y = Math.PI / 2;
+            buildingGroup.add(bibiSign);
+
+            const bookMats = [cfgRed, cfgYellow, cfgGreen, cfgBlue];
+            for (let i = 0; i < 4; i++) {
+                const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.35, 1.4), bookMats[i]);
+                shelf.position.set(-10.8, 0.68, -4.0 - i * 1.65);
+                shelf.castShadow = true;
+                buildingGroup.add(shelf);
+            }
+
+            // Hinten links: MENSA & KIOSK
+            const mensaSign = new THREE.Mesh(
+                new THREE.BoxGeometry(3.2, 0.82, 0.1),
+                new THREE.MeshBasicMaterial({ map: createBadgeTexture('🍽️ RECHENTURM MENSA', 'Kiosk & Speisesaal', '#451a03', '#f97316', '#fed7aa') })
+            );
+            mensaSign.position.set(-7.0, 2.65, -13.08);
+            buildingGroup.add(mensaSign);
+
+            for (const mx of [-8.4, -5.6]) {
+                const mTable = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 1.1), woodMat);
+                mTable.position.set(mx, 0.78, -11.3);
+                buildingGroup.add(mTable);
+                for (const [lx, lz] of [[-0.75, -0.4], [0.75, -0.4], [-0.75, 0.4], [0.75, 0.4]]) {
+                    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.78, 0.08), metalLegMat);
+                    leg.position.set(mx + lx, 0.39, -11.3 + lz);
+                    buildingGroup.add(leg);
+                }
+            }
+
+            // Treppenhaus Rechts: Ebene 1 (y=0) -> Ebene 2 (y=4.2)
+            addStairFlight(buildingGroup, 10.1, 0.0, FLOOR_H, -4.5, -11.5, 16, concreteMat, cfgYellow, railMat);
+            const stair1Sign = new THREE.Mesh(
+                new THREE.BoxGeometry(2.5, 0.72, 0.1),
+                new THREE.MeshBasicMaterial({ map: createBadgeTexture('⬆ EBENE 2', 'MINT & Planetarium', '#064e3b', '#34d399', '#6ee7b7') })
+            );
+            stair1Sign.position.set(10.1, 2.8, -4.35);
+            buildingGroup.add(stair1Sign);
+
+            // =========================================================================
+            // 3. EBENE 2 (y = 4.2): MINT-TRAKT, MATHE-RAUM & CFG-PLANETARIUM
+            // =========================================================================
+            const y2 = FLOOR_H;
+            addFloorSlabWithCutout(buildingGroup, y2, floorTileMat, 'right');
+            addCutoutRailing(buildingGroup, y2, 'right', railMat);
+
+            // Mitte hinten: Das selbstgebaute CFG-PLANETARIUM!
+            const planetariumGroup = new THREE.Group();
+            planetariumGroup.position.set(0, y2, -10.3);
+            const pDome = new THREE.Mesh(
+                new THREE.SphereGeometry(2.35, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.52),
+                new THREE.MeshStandardMaterial({ color: 0x1e1b4b, emissive: 0x312e81, emissiveIntensity: 0.35, roughness: 0.35 })
+            );
+            pDome.position.y = 1.2;
+            planetariumGroup.add(pDome);
+            const pBase = new THREE.Mesh(
+                new THREE.CylinderGeometry(2.35, 2.4, 1.25, 24),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 })
+            );
+            pBase.position.y = 0.625;
+            planetariumGroup.add(pBase);
+            const pArch = new THREE.Mesh(
+                new THREE.BoxGeometry(1.5, 2.1, 0.3),
+                new THREE.MeshStandardMaterial({ color: 0x312e81, emissive: 0x4f46e5, emissiveIntensity: 0.45 })
+            );
+            pArch.position.set(0, 1.05, 2.25);
+            planetariumGroup.add(pArch);
+            const pSign = new THREE.Mesh(
+                new THREE.BoxGeometry(3.4, 0.78, 0.1),
+                new THREE.MeshBasicMaterial({ map: createBadgeTexture('🌌 RECHENTURM-PLANETARIUM', 'Flug durchs Weltall (Astronomie-AG)', '#1e1b4b', '#a855f7', '#e9d5ff') })
+            );
+            pSign.position.set(0, 2.75, 2.38);
+            planetariumGroup.add(pSign);
+            buildingGroup.add(planetariumGroup);
+
+            // Links auf Ebene 2: MATHE- & INFORMATIK-RAUM mit grüner Tafel
+            const chalkboard = new THREE.Mesh(
+                new THREE.BoxGeometry(4.0, 2.0, 0.12),
+                new THREE.MeshStandardMaterial({ map: createChalkboardTexture(), roughness: 0.6 })
+            );
+            chalkboard.position.set(-5.8, y2 + 2.1, -13.08);
+            buildingGroup.add(chalkboard);
+
+            for (const dz of [-7.0, -9.4]) {
+                const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.08, 0.95), woodMat);
+                deskTop.position.set(-5.8, y2 + 0.78, dz);
+                buildingGroup.add(deskTop);
+                for (const [lx, lz] of [[-0.75, -0.38], [0.75, -0.38], [-0.75, 0.38], [0.75, 0.38]]) {
+                    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.78, 0.08), metalLegMat);
+                    leg.position.set(-5.8 + lx, y2 + 0.39, dz + lz);
+                    buildingGroup.add(leg);
+                }
+            }
+
+            // Rechts auf Ebene 2: Bunte 70er-Spinde (Kernfarben Rot, Gelb, Grün, Blau)
+            for (let i = 0; i < 6; i++) {
+                const locker = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.05, 0.85), coreColorMats[i % 4]);
+                locker.position.set(6.8, y2 + 1.03, -5.0 - i * 0.95);
+                buildingGroup.add(locker);
+            }
+
+            // Treppenhaus Links: Ebene 2 (y=4.2) -> Ebene 3 (y=8.4)
+            addStairFlight(buildingGroup, -10.1, y2, y2 + FLOOR_H, -4.5, -11.5, 16, concreteMat, cfgGreen, railMat);
+            const stair2Sign = new THREE.Mesh(
+                new THREE.BoxGeometry(2.5, 0.72, 0.1),
+                new THREE.MeshBasicMaterial({ map: createBadgeTexture('⬆ EBENE 3', 'Astro-Kursraum 327', '#083344', '#38bdf8', '#7dd3fc') })
+            );
+            stair2Sign.position.set(-10.1, y2 + 2.8, -4.35);
+            buildingGroup.add(stair2Sign);
+
+            // =========================================================================
+            // 4. EBENE 3 (y = 8.4): ASTRO-KURSRAUM 327 & SCHÜLERFORSCHUNGSZENTRUM
+            // =========================================================================
+            const y3 = FLOOR_H * 2;
+            addFloorSlabWithCutout(buildingGroup, y3, floorTileMat, 'left');
+            addCutoutRailing(buildingGroup, y3, 'left', railMat);
+
+            // Große Astro-Spektroskopie-Tafel an der Rückwand (Kursraum 327)
+            const starChart = new THREE.Mesh(
+                new THREE.BoxGeometry(5.8, 2.3, 0.12),
+                new THREE.MeshBasicMaterial({ map: createStarChartTexture() })
+            );
+            starChart.position.set(-2.2, y3 + 2.15, -13.08);
+            buildingGroup.add(starChart);
+
+            // Vernetzte Astro-PC-Tische in Raum 327 (TeamViewer-Link zur Dach-Sternwarte!)
+            const pcScreenMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9 });
+            for (const rowZ of [-6.8, -9.4]) {
+                const labDesk = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.1, 1.0), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 }));
+                labDesk.position.set(-2.2, y3 + 0.82, rowZ);
+                buildingGroup.add(labDesk);
+                for (const mx of [-3.8, -2.2, -0.6]) {
+                    const mon = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.44, 0.06), pcScreenMat);
+                    mon.position.set(mx, y3 + 1.18, rowZ - 0.25);
+                    buildingGroup.add(mon);
+                }
+            }
+
+            // Rechts auf Ebene 3: Schülerforschungszentrum mit rotierendem Sonnensystem-Modell!
+            const sfzSign = new THREE.Mesh(
+                new THREE.BoxGeometry(3.2, 0.78, 0.1),
+                new THREE.MeshBasicMaterial({ map: createBadgeTexture('🔬 FORSCHUNGSZENTRUM', 'MINT-EC • Raum 327', '#0f172a', '#22d3ee', '#67e8f9') })
+            );
+            sfzSign.position.set(4.5, y3 + 2.85, -13.08);
+            buildingGroup.add(sfzSign);
+
+            const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.9, 16), darkFrameMat);
+            pedestal.position.set(4.5, y3 + 0.45, -8.8);
+            buildingGroup.add(pedestal);
+
+            solarSystemGroup = new THREE.Group();
+            solarSystemGroup.position.set(4.5, y3 + 1.55, -8.8);
+            const sun = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+            solarSystemGroup.add(sun);
+            for (const [dist, rad, col] of [[0.65, 0.09, 0x38bdf8], [1.0, 0.12, 0xf97316], [1.35, 0.14, 0x34d399]]) {
+                const orbit = new THREE.Mesh(new THREE.RingGeometry(dist - 0.015, dist + 0.015, 32), new THREE.MeshBasicMaterial({ color: 0x64748b, side: THREE.DoubleSide }));
+                orbit.rotation.x = -Math.PI / 2;
+                solarSystemGroup.add(orbit);
+                const planet = new THREE.Mesh(new THREE.SphereGeometry(rad, 12, 12), new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 }));
+                planet.position.set(dist, 0, 0);
+                solarSystemGroup.add(planet);
+            }
+            buildingGroup.add(solarSystemGroup);
+
+            // Treppenhaus Rechts: Ebene 3 (y=8.4) -> Ebene 4 (y=12.6, SÜDDACH-STERNWARTE!)
+            addStairFlight(buildingGroup, 10.1, y3, y3 + FLOOR_H, -4.5, -11.5, 16, concreteMat, cfgBlue, railMat);
+            const stair3Sign = new THREE.Mesh(
+                new THREE.BoxGeometry(2.7, 0.78, 0.1),
+                new THREE.MeshBasicMaterial({ map: createBadgeTexture('🔭 ZUR STERNWARTE', 'Ebene 4 • Süddach', '#0f172a', '#facc15', '#fef08a') })
+            );
+            stair3Sign.position.set(10.1, y3 + 2.85, -4.35);
+            buildingGroup.add(stair3Sign);
+
+            // =========================================================================
+            // 5. EBENE 4 (y = 12.6): DIE ECHTE CFG-SCHÜLERSTERNWARTE AUF DEM SÜDDACH!
+            //    - 6 Beobachtungsinseln in einer Reihe (Celestron C11 EdgeHD + Boxen)
+            //    - Station 7 mit aufschiebbarem Dach (Roll-Off Roof) + 50cm Planewave CDK 20
+            //    - Kontrollraum / Aufwärmraum direkt neben Station 7
+            // =========================================================================
+            const y4 = FLOOR_H * 3; // 12.6
+            addFloorSlabWithCutout(buildingGroup, y4, roofDeckMat, 'right');
+            addCutoutRailing(buildingGroup, y4, 'right', railMat);
+
+            // Dachausstieg-Überbau hinten rechts über der Treppe
+            const roofExitHood = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.25, 2.4), concreteMat);
+            roofExitHood.position.set(10.1, y4 + 2.75, -12.3);
+            buildingGroup.add(roofExitHood);
+            const roofExitSign = new THREE.Mesh(
+                new THREE.BoxGeometry(2.8, 0.68, 0.1),
+                new THREE.MeshBasicMaterial({ map: createBadgeTexture('⬇ TREPPENHAUS', 'Zurück zu Raum 327', '#0f172a', '#38bdf8', '#7dd3fc') })
+            );
+            roofExitSign.position.set(10.1, y4 + 2.35, -11.15);
+            buildingGroup.add(roofExitSign);
+
+            // Sicherheits-Dachgeländer rund um das begehbare Süddach
+            const addRoofRail = (x1, z1, x2, z2) => {
+                const len = Math.hypot(x2 - x1, z2 - z1);
+                const ang = Math.atan2(x2 - x1, z2 - z1);
+                const top = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, len), railMat);
+                top.position.set((x1 + x2) * 0.5, y4 + 1.05, (z1 + z2) * 0.5);
+                top.rotation.y = ang;
+                buildingGroup.add(top);
+                const mid = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, len), railMat);
+                mid.position.set((x1 + x2) * 0.5, y4 + 0.55, (z1 + z2) * 0.5);
+                mid.rotation.y = ang;
+                buildingGroup.add(mid);
+                const posts = Math.max(2, Math.round(len / 2.8));
+                for (let i = 0; i <= posts; i++) {
+                    const t = i / posts;
+                    const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.05, 0.08), railMat);
+                    p.position.set(x1 + (x2 - x1) * t, y4 + 0.525, z1 + (z2 - z1) * t);
+                    buildingGroup.add(p);
+                }
+            };
+            addRoofRail(-11.7, -1.95, 11.7, -1.95);
+            addRoofRail(-11.7, -13.25, 11.7, -13.25);
+            addRoofRail(-11.7, -1.95, -11.7, -13.25);
+            addRoofRail(11.7, -1.95, 11.7, -13.25);
+
+            // --- A) DIE 6 BEOBACHTUNGSINSELN IN EINER REIHE (Südkante z = -3.6) ---
+            const pierMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45, metalness: 0.25 });
+            const scopeTubeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.65 });
+            const scopeOrangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
+            const boxMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.65 });
+
+            const islandXs = [-9.6, -6.7, -3.8, -0.9, 2.0, 4.9];
+            islandXs.forEach((ix, idx) => {
+                // Begehbare Insel-Plattform (Holz-/Gitterrost-Quadrat)
+                const pad = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.08, 2.1), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 }));
+                pad.position.set(ix, y4 + 0.04, -3.55);
+                buildingGroup.add(pad);
+
+                // AstroPhysics 900GTO Säule
+                const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.15, 14), pierMat);
+                pier.position.set(ix, y4 + 0.62, -3.55);
+                pier.castShadow = true;
+                buildingGroup.add(pier);
+
+                // Celestron 11 EdgeHD Teleskop (schwenkbar Richtung Südhimmel!)
+                const scopePivot = new THREE.Group();
+                scopePivot.position.set(ix, y4 + 1.32, -3.55);
+                const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.88, 16), scopeTubeMat);
+                tube.rotation.x = Math.PI * 0.28;
+                scopePivot.add(tube);
+                const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.82, 0.08), scopeOrangeMat);
+                stripe.rotation.x = Math.PI * 0.28;
+                stripe.position.set(0.17, 0, 0);
+                scopePivot.add(stripe);
+                const finder = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.42, 10), pierMat);
+                finder.rotation.x = Math.PI * 0.28;
+                finder.position.set(0, 0.22, -0.05);
+                scopePivot.add(finder);
+                scopePivot.rotation.y = (idx - 2.5) * 0.14;
+                buildingGroup.add(scopePivot);
+                celestronTelescopes.push(scopePivot);
+
+                // Wetter-Schutzkiste / Zubehörwagen neben jeder Insel
+                const cart = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.62, 0.55), boxMat);
+                cart.position.set(ix + 0.72, y4 + 0.35, -3.15);
+                buildingGroup.add(cart);
+            });
+
+            // --- B) STATION 7: STERNWARTENGEBÄUDE MIT AUFSCHIEBBAREM DACH (50cm PLANEWAVE CDK 20!) ---
+            const stWallMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 });
+            const stTrimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.4 });
+            const stX = 1.6, stZ = -10.5, stW = 5.4, stD = 4.0, stH = 2.5;
+
+            // 4 Wände von Station 7 (mit Eingang vorne links)
+            const stBack = new THREE.Mesh(new THREE.BoxGeometry(stW, stH, 0.22), stWallMat);
+            stBack.position.set(stX, y4 + stH * 0.5, stZ - stD * 0.5);
+            buildingGroup.add(stBack);
+            const stLeft = new THREE.Mesh(new THREE.BoxGeometry(0.22, stH, stD), stWallMat);
+            stLeft.position.set(stX - stW * 0.5, y4 + stH * 0.5, stZ);
+            buildingGroup.add(stLeft);
+            const stRight = new THREE.Mesh(new THREE.BoxGeometry(0.22, stH, stD), stWallMat);
+            stRight.position.set(stX + stW * 0.5, y4 + stH * 0.5, stZ);
+            buildingGroup.add(stRight);
+            const stFrontL = new THREE.Mesh(new THREE.BoxGeometry(1.7, stH, 0.22), stWallMat);
+            stFrontL.position.set(stX - 1.85, y4 + stH * 0.5, stZ + stD * 0.5);
+            buildingGroup.add(stFrontL);
+            const stFrontR = new THREE.Mesh(new THREE.BoxGeometry(1.7, stH, 0.22), stWallMat);
+            stFrontR.position.set(stX + 1.85, y4 + stH * 0.5, stZ + stD * 0.5);
+            buildingGroup.add(stFrontR);
+
+            // Schild an Station 7
+            const st7Sign = new THREE.Mesh(
+                new THREE.BoxGeometry(3.8, 0.72, 0.08),
+                new THREE.MeshBasicMaterial({ map: createBadgeTexture('🔭 STATION 7 • CDK 20', '50cm Großteleskop • Schiebedach', '#0f172a', '#38bdf8', '#facc15') })
+            );
+            st7Sign.position.set(stX, y4 + 2.15, stZ + stD * 0.5 + 0.14);
+            buildingGroup.add(st7Sign);
+
+            // Laufschienen für das aufschiebbare Flachdach (verlängert nach rechts/links)
+            for (const rz of [stZ - stD * 0.5, stZ + stD * 0.5]) {
+                const track = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.12, 0.14), stTrimMat);
+                track.position.set(stX - 2.6, y4 + stH + 0.06, rz);
+                buildingGroup.add(track);
+            }
+
+            // Das animierte AUFSCHIEBBARE DACH (Roll-Off Roof) von Station 7!
+            station7Roof = new THREE.Mesh(
+                new THREE.BoxGeometry(stW + 0.35, 0.22, stD + 0.35),
+                new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.5 })
+            );
+            station7Roof.position.set(stX, y4 + stH + 0.2, stZ);
+            station7Roof.castShadow = true;
+            buildingGroup.add(station7Roof);
+
+            // DAS 50cm PLANEWAVE CDK 20 GROSSTELESKOP AUF 10MICRON GM4000HPS MONTIERUNG!
+            const cdkPier = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 1.35, 16), pierMat);
+            cdkPier.position.set(stX, y4 + 0.68, stZ);
+            buildingGroup.add(cdkPier);
+
+            cdk20Telescope = new THREE.Group();
+            cdk20Telescope.position.set(stX, y4 + 1.55, stZ);
+            // 10Micron Montierung (gold/schwarz)
+            const mountHead = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.42, 0.52), new THREE.MeshStandardMaterial({ color: 0xca8a04, metalness: 0.75, roughness: 0.3 }));
+            cdk20Telescope.add(mountHead);
+            // Hauptspiegel-Zelle & 50cm Gitterrohr-Tubus
+            const mirrorCell = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.46, 0.42, 20), scopeTubeMat);
+            mirrorCell.rotation.x = Math.PI * 0.25;
+            mirrorCell.position.set(0, 0.18, -0.15);
+            cdk20Telescope.add(mirrorCell);
+            const upperRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.055, 10, 22), scopeTubeMat);
+            upperRing.rotation.x = Math.PI * 0.75;
+            upperRing.position.set(0, 1.15, 0.78);
+            cdk20Telescope.add(upperRing);
+            // 4 Carbon-Gitterstangen
+            const trussMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7 });
+            for (const [ox, oy] of [[-0.32, 0], [0.32, 0], [0, -0.25], [0, 0.25]]) {
+                const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.35, 8), trussMat);
+                rod.rotation.x = Math.PI * 0.25;
+                rod.position.set(ox, 0.66 + oy * 0.6, 0.32 - oy * 0.6);
+                cdk20Telescope.add(rod);
+            }
+            // Piggyback TEC160mm Apo-Refraktor (weiß) oben drauf!
+            const tec160 = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.15, 14), pierMat);
+            tec160.rotation.x = Math.PI * 0.25;
+            tec160.position.set(0, 1.05, 0.25);
+            cdk20Telescope.add(tec160);
+            buildingGroup.add(cdk20Telescope);
+
+            // --- C) KONTROLLRAUM / AUFWÄRMRAUM (Container-Modul neben Station 7) ---
+            const ctrlBox = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.5, 3.6), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 }));
+            ctrlBox.position.set(-7.1, y4 + 1.25, -10.6);
+            ctrlBox.castShadow = true;
+            buildingGroup.add(ctrlBox);
+
+            const ctrlWin = new THREE.Mesh(
+                new THREE.BoxGeometry(3.4, 1.0, 0.1),
+                new THREE.MeshBasicMaterial({ color: 0xfef08a })
+            );
+            ctrlWin.position.set(-7.1, y4 + 1.45, -8.78);
+            buildingGroup.add(ctrlWin);
+
+            const ctrlSign = new THREE.Mesh(
+                new THREE.BoxGeometry(4.4, 0.72, 0.08),
+                new THREE.MeshBasicMaterial({ map: createBadgeTexture('🖥️ KONTROLLRAUM', 'Schülerlabor Astronomie • Rechenturm', '#0f172a', '#facc15', '#fef08a') })
+            );
+            ctrlSign.position.set(-7.1, y4 + 2.28, -8.74);
+            buildingGroup.add(ctrlSign);
+
+            // Warmes Beobachtungs-Licht auf dem Sternwarten-Dach
+            const roofLight = new THREE.PointLight(0x38bdf8, 0.45, 22);
+            roofLight.position.set(0, y4 + 3.8, -6.5);
+            buildingGroup.add(roofLight);
+        }
+
+        function buildOtter3D() {
+            otterGroup = new THREE.Group();
+            otterGroup.position.set(otter3D.x, 0, otter3D.z);
+            scene.add(otterGroup);
+
+            otterBodyPivot = new THREE.Group();
+            otterGroup.add(otterBodyPivot);
+
+            const furDarkMat = new THREE.MeshStandardMaterial({ color: 0x7c4d25, roughness: 0.75 });
+            const furMainMat = new THREE.MeshStandardMaterial({ color: 0x9c6635, roughness: 0.7 });
+            const bellyMat = new THREE.MeshStandardMaterial({ color: 0xe6ccb2, roughness: 0.75 });
+            const eggWhiteMat = new THREE.MeshStandardMaterial({ color: 0xfefce8, roughness: 0.35 });
+            const yolkMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.25, roughness: 0.25 });
+            const noseMat = new THREE.MeshStandardMaterial({ color: 0x1e130c, roughness: 0.3 });
+
+            const torso = new THREE.Mesh(new THREE.SphereGeometry(0.58, 20, 18), furMainMat);
+            torso.scale.set(0.95, 1.25, 0.88);
+            torso.position.y = 0.88;
+            torso.castShadow = true;
+            otterBodyPivot.add(torso);
+
+            const belly = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 16), bellyMat);
+            belly.scale.set(0.88, 1.15, 0.55);
+            belly.position.set(0, 0.88, 0.32);
+            otterBodyPivot.add(belly);
+
+            const bellyEggWhite = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.06, 16), eggWhiteMat);
+            bellyEggWhite.rotation.x = Math.PI / 2;
+            bellyEggWhite.position.set(0, 0.9, 0.56);
+            otterBodyPivot.add(bellyEggWhite);
+
+            const bellyYolk = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), yolkMat);
+            bellyYolk.scale.set(1, 1, 0.55);
+            bellyYolk.position.set(0, 0.9, 0.59);
+            otterBodyPivot.add(bellyYolk);
+
+            otterTailGroup = new THREE.Group();
+            otterTailGroup.position.set(0, 0.55, -0.45);
+            const tailMesh = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.05, 12), furDarkMat);
+            tailMesh.rotation.x = -Math.PI * 0.62;
+            tailMesh.position.set(0, -0.1, -0.42);
+            tailMesh.castShadow = true;
+            otterTailGroup.add(tailMesh);
+            otterBodyPivot.add(otterTailGroup);
+
+            otterLeftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.42), furDarkMat);
+            otterLeftLeg.position.set(-0.24, 0.14, 0.08);
+            otterBodyPivot.add(otterLeftLeg);
+            otterRightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.42), furDarkMat);
+            otterRightLeg.position.set(0.24, 0.14, 0.08);
+            otterBodyPivot.add(otterRightLeg);
+
+            otterLeftArm = new THREE.Group();
+            otterLeftArm.position.set(-0.52, 1.15, 0.08);
+            const lArm = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), furDarkMat);
+            lArm.scale.set(0.8, 1.7, 0.8); lArm.position.y = -0.15;
+            otterLeftArm.add(lArm); otterBodyPivot.add(otterLeftArm);
+
+            otterRightArm = new THREE.Group();
+            otterRightArm.position.set(0.52, 1.15, 0.08);
+            const rArm = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), furDarkMat);
+            rArm.scale.set(0.8, 1.7, 0.8); rArm.position.y = -0.15;
+            otterRightArm.add(rArm); otterBodyPivot.add(otterRightArm);
+
+            otterHeadGroup = new THREE.Group();
+            otterHeadGroup.position.set(0, 1.75, 0.04);
+            otterBodyPivot.add(otterHeadGroup);
+
+            const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.48, 20, 18), furMainMat);
+            headMesh.scale.set(1.08, 0.94, 0.98);
+            otterHeadGroup.add(headMesh);
+
+            const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 14), bellyMat);
+            muzzle.scale.set(1.15, 0.82, 0.85); muzzle.position.set(0, -0.08, 0.36);
+            otterHeadGroup.add(muzzle);
+
+            const nose = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 12), noseMat);
+            nose.position.set(0, -0.01, 0.56);
+            otterHeadGroup.add(nose);
+
+            const earL = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 12), furDarkMat);
+            earL.position.set(-0.42, 0.26, -0.04); otterHeadGroup.add(earL);
+            const earR = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 12), furDarkMat);
+            earR.position.set(0.42, 0.26, -0.04); otterHeadGroup.add(earR);
+
+            const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+            const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 12), eyeMat);
+            eyeL.position.set(-0.19, 0.1, 0.43); otterHeadGroup.add(eyeL);
+            const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 12), eyeMat);
+            eyeR.position.set(0.19, 0.1, 0.43); otterHeadGroup.add(eyeR);
+
+            const hatWhite = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.38, 0.07, 18), eggWhiteMat);
+            hatWhite.position.set(0, 0.42, 0); otterHeadGroup.add(hatWhite);
+            const hatYolk = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), yolkMat);
+            hatYolk.position.set(0, 0.44, 0); otterHeadGroup.add(hatYolk);
+
+            // Outfits
+            const cyberGroup = new THREE.Group();
+            const visor = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.16, 0.18), new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 0.9 }));
+            visor.position.set(0, 0.1, 0.45); cyberGroup.add(visor);
+            cyberGroup.visible = false; otterHeadGroup.add(cyberGroup);
+            otterSkinParts.cyber = cyberGroup;
+
+            const astroGroup = new THREE.Group();
+            const helmetGlass = new THREE.Mesh(new THREE.SphereGeometry(0.64, 20, 18), new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.34 }));
+            helmetGlass.position.set(0, 0.06, 0.04); astroGroup.add(helmetGlass);
+            astroGroup.visible = false; otterHeadGroup.add(astroGroup);
+            otterSkinParts.astro = astroGroup;
+
+            const goldGroup = new THREE.Group();
+            const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.19, 0.22, 8), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8 }));
+            crown.position.set(0, 0.62, 0); goldGroup.add(crown);
+            goldGroup.visible = false; otterHeadGroup.add(goldGroup);
+
+            const cape = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.15), new THREE.MeshStandardMaterial({ color: 0xdc2626, side: THREE.DoubleSide }));
+            cape.position.set(0, 0.85, -0.46); cape.rotation.x = 0.24; cape.visible = false;
+            otterBodyPivot.add(cape);
+            otterSkinParts.gold = { crownGroup: goldGroup, capeMesh: cape };
+        }
+
+        function buildHoloTerminal() {
+            holoTerminalGroup = new THREE.Group();
+            holoTerminalGroup.position.set(0, 0.05, 4.8);
+            holoTerminalGroup.visible = false;
+            scene.add(holoTerminalGroup);
+
+            const ringGeo = new THREE.RingGeometry(0.75, 0.98, 32);
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
+            holoRingMesh = new THREE.Mesh(ringGeo, ringMat);
+            holoRingMesh.rotation.x = -Math.PI / 2;
+            holoTerminalGroup.add(holoRingMesh);
+        }
+
+        function buildChapterStartZones() {
+            chapterPortals = [];
+            const specs = [
+                {
+                    id: 'ch1',
+                    action: 'chapter',
+                    chapter: 1,
+                    x: 0,
+                    y: 0,
+                    z: -7.4,
+                    radius: 1.4,
+                    color: 0x10b981,
+                    hex: '#10b981',
+                    label: 'Kapitel 1 (Ebene 1 • Rechenturm-PZ)',
+                    line1: '▶ KAPITEL 1',
+                    line2: 'PZ & Rechenwerk-KI',
+                    bg: '#064e3b',
+                    border: '#34d399',
+                    text: '#6ee7b7'
+                },
+                {
+                    id: 'minigame',
+                    action: 'minigame',
+                    chapter: null,
+                    x: 0,
+                    y: FLOOR_H,
+                    z: -5.6,
+                    radius: 1.4,
+                    color: 0xa855f7,
+                    hex: '#a855f7',
+                    label: 'Otter Math Dash (Ebene 2 • Planetarium)',
+                    line1: '🎮 MINISPIEL',
+                    line2: 'Otter Math Dash',
+                    bg: '#2e1065',
+                    border: '#c084fc',
+                    text: '#e9d5ff'
+                },
+                {
+                    id: 'ch2',
+                    action: 'chapter',
+                    chapter: 2,
+                    x: 1.2,
+                    y: FLOOR_H * 3,
+                    z: -6.4,
+                    radius: 1.45,
+                    color: 0x22d3ee,
+                    hex: '#22d3ee',
+                    label: 'Kapitel 2 (Ebene 4 • Rechenturm-Sternwarte)',
+                    line1: '▶ KAPITEL 2',
+                    line2: 'Rechenturm-Sternwarte starten',
+                    bg: '#083344',
+                    border: '#22d3ee',
+                    text: '#67e8f9'
+                }
+            ];
+
+            specs.forEach((spec, idx) => {
+                const group = new THREE.Group();
+                group.position.set(spec.x, spec.y + 0.04, spec.z);
+                scene.add(group);
+
+                const discMat = new THREE.MeshBasicMaterial({
+                    color: spec.color,
+                    transparent: true,
+                    opacity: 0.26,
+                    side: THREE.DoubleSide
+                });
+                const disc = new THREE.Mesh(new THREE.CircleGeometry(1.2, 32), discMat);
+                disc.rotation.x = -Math.PI / 2;
+                group.add(disc);
+
+                const ringMat = new THREE.MeshBasicMaterial({
+                    color: spec.color,
+                    transparent: true,
+                    opacity: 0.92,
+                    side: THREE.DoubleSide
+                });
+                const ring = new THREE.Mesh(new THREE.RingGeometry(0.98, 1.28, 32), ringMat);
+                ring.rotation.x = -Math.PI / 2;
+                ring.position.y = 0.01;
+                group.add(ring);
+
+                const beamMat = new THREE.MeshBasicMaterial({
+                    color: spec.color,
+                    transparent: true,
+                    opacity: 0.14,
+                    side: THREE.DoubleSide,
+                    depthWrite: false
+                });
+                const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.12, 1.15, 24, 1, true), beamMat);
+                beam.position.y = 0.58;
+                group.add(beam);
+
+                const floorSign = new THREE.Mesh(
+                    new THREE.PlaneGeometry(1.85, 0.7),
+                    new THREE.MeshBasicMaterial({
+                        map: createBadgeTexture(spec.line1, spec.line2, spec.bg, spec.border, spec.text),
+                        transparent: true
+                    })
+                );
+                floorSign.rotation.x = -Math.PI / 2;
+                floorSign.position.set(0, 0.025, 0);
+                group.add(floorSign);
+
+                const marker = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.24, 0.45, 4),
+                    new THREE.MeshBasicMaterial({ color: spec.color })
+                );
+                marker.rotation.x = Math.PI;
+                marker.position.set(0, 2.25, 0);
+                group.add(marker);
+
+                chapterPortals.push({
+                    ...spec,
+                    idx,
+                    group,
+                    discMat,
+                    ring,
+                    ringMat,
+                    beam,
+                    beamMat,
+                    marker
+                });
+            });
+        }
+
+        function updateChapterPortals(dt, now) {
+            const promptEl = document.getElementById('portal-prompt');
+            const promptText = document.getElementById('portal-prompt-text');
+            const promptBar = document.getElementById('portal-prompt-bar');
+            const isPlayingChapter = !screens.game.classList.contains('hidden');
+            const modalOpen = !document.getElementById('admin-modal').classList.contains('hidden') || minigameActive;
+
+            let steppedPortal = null;
+
+            chapterPortals.forEach((p) => {
+                const distXZ = Math.hypot(otter3D.x - p.x, otter3D.z - p.z);
+                const sameFloor = Math.abs(otter3D.groundY - p.y) < 1.3;
+                const inside = sameFloor && distXZ <= p.radius;
+
+                if (portalState.lockedId === p.id && (!sameFloor || distXZ > p.radius + 0.45)) {
+                    portalState.lockedId = null;
+                }
+
+                p.ring.rotation.z += dt * (inside ? 3.2 : 1.1);
+                const pulse = 1 + Math.sin(now * 0.005 + p.idx) * 0.06;
+                p.ring.scale.set(pulse, pulse, 1);
+                p.marker.rotation.y += dt * 2.2;
+                p.marker.position.y = 2.25 + Math.sin(now * 0.0045 + p.idx) * 0.14;
+                p.marker.visible = !isPlayingChapter;
+
+                const dim = isPlayingChapter ? 0.35 : 1.0;
+                p.discMat.opacity = (inside && !isPlayingChapter ? 0.48 : 0.24) * dim;
+                p.beamMat.opacity = (inside && !isPlayingChapter ? 0.34 : 0.14) * dim;
+                p.ringMat.opacity = 0.9 * dim;
+
+                if (inside && !isPlayingChapter && !modalOpen && portalState.lockedId !== p.id) {
+                    steppedPortal = p;
+                }
+            });
+
+            if (steppedPortal) {
+                if (portalState.activeId !== steppedPortal.id) {
+                    portalState.activeId = steppedPortal.id;
+                    portalState.charge = 0;
+                }
+                portalState.charge = Math.min(1, portalState.charge + dt / 0.65);
+
+                if (promptEl && promptText && promptBar) {
+                    promptEl.classList.remove('hidden');
+                    promptEl.style.borderColor = steppedPortal.hex;
+                    promptText.textContent = `▶ Starte ${steppedPortal.label}...`;
+                    promptText.style.color = steppedPortal.text;
+                    promptBar.style.backgroundColor = steppedPortal.hex;
+                    promptBar.style.width = `${Math.round(portalState.charge * 100)}%`;
+                }
+
+                if (portalState.charge >= 1) {
+                    const pid = steppedPortal.id;
+                    portalState.charge = 0;
+                    portalState.activeId = null;
+                    portalState.lockedId = pid;
+                    if (promptEl) promptEl.classList.add('hidden');
+                    spawn3DBurst(steppedPortal.x, steppedPortal.y + 0.8, steppedPortal.z, 26, true);
+                    if (steppedPortal.action === 'chapter') {
+                        startChapter(steppedPortal.chapter);
+                    } else if (steppedPortal.action === 'minigame') {
+                        openMinigame();
+                    }
+                }
+            } else {
+                portalState.activeId = null;
+                portalState.charge = 0;
+                if (promptEl) promptEl.classList.add('hidden');
+            }
+        }
+
+        function spawn3DBurst(x, y, z, count = 18, isConfetti = false) {
+            const colors = isConfetti ? [0xfacc15, 0x34d399, 0x38bdf8, 0xf43f5e, 0xc084fc] : [0xe2e8f0, 0xfef08a];
+            for (let i = 0; i < count; i++) {
+                const geo = isConfetti ? new THREE.BoxGeometry(0.14, 0.08, 0.04) : new THREE.SphereGeometry(0.08, 6, 6);
+                const mat = new THREE.MeshBasicMaterial({ color: colors[i % colors.length], transparent: true, opacity: 1 });
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.position.set(x, y, z);
+                scene.add(mesh);
+                const angle = Math.random() * Math.PI * 2;
+                const speed = isConfetti ? (2.5 + Math.random() * 4.5) : (1.2 + Math.random() * 2.2);
+                particles3D.push({
+                    mesh, vx: Math.cos(angle) * speed, vy: isConfetti ? (4.0 + Math.random() * 4.5) : (1.5 + Math.random() * 2.0),
+                    vz: Math.sin(angle) * speed, vRot: (Math.random() - 0.5) * 12, life: isConfetti ? 1.5 : 0.65, maxLife: isConfetti ? 1.5 : 0.65
+                });
+            }
+        }
+
+        function triggerOtterJump(isCelebration = false) {
+            if (otter3D.isGrounded || otter3D.jumpsRemaining > 0) {
+                const isSecondJump = !otter3D.isGrounded;
+                const jumpMult = otter3D.superJump ? 1.55 : 1.0;
+                const baseForce = otter3D.jumpForce * jumpMult;
+                otter3D.vy = isCelebration ? baseForce * 1.15 : (isSecondJump ? baseForce * 0.95 : baseForce);
+                otter3D.isGrounded = false;
+                otter3D.jumpsRemaining--;
+                otter3D.state = isCelebration ? 'celebrate' : 'jump';
+                otter3D.stateTimer = 0.7;
+
+                otter3D.scaleX = 0.78; otter3D.scaleY = 1.28; otter3D.scaleZ = 0.78;
+
+                if (isSecondJump || isCelebration) {
+                    otter3D.isFlipping = true;
+                    otter3D.flipAngle = 0;
+
+                    // Geheimer Bonus-Trigger: 2 Doppelsprünge am Haupteingang öffnen ebenfalls das Admin-Panel
+                    if (otter3D.groundY < 1.5 && otter3D.z >= -2.5 && otter3D.z <= 1.0 && Math.abs(otter3D.x) <= 2.5) {
+                        adminTrigger.entranceZoneDoubleJumps++;
+                        if (adminTrigger.entranceZoneDoubleJumps >= 2) {
+                            adminTrigger.entranceZoneDoubleJumps = 0;
+                            openAdminModal();
+                        }
+                    }
+                }
+
+                spawn3DBurst(otter3D.x, otter3D.y + 0.15, otter3D.z, isSecondJump ? 14 : 8, isSecondJump || isCelebration);
+                SoundFX.playJump(isSecondJump || isCelebration);
+            }
+        }
+
+        function triggerOtterCelebrate() {
+            otter3D.isGrounded = true;
+            otter3D.jumpsRemaining = 2;
+            triggerOtterJump(true);
+            spawn3DBurst(otter3D.x, otter3D.y + 1.4, otter3D.z, 34, true);
+        }
+
+        function triggerOtterOops() {
+            otter3D.state = 'oops';
+            otter3D.stateTimer = 0.75;
+            otter3D.headShake = 1.0;
+            if (otter3D.isGrounded) {
+                otter3D.vy = 4.6; otter3D.isGrounded = false;
+                spawn3DBurst(otter3D.x, 0.15, otter3D.z, 6, false);
+            }
+        }
+
+        function onWindowResize() {
+            if (!renderer || !camera) return;
+            const width = container.clientWidth || 800;
+            const height = container.clientHeight || 300;
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(width, height);
+        }
+
+        function getFloorHeight(x, z, refGroundY) {
+            if (z >= -1.75 && refGroundY < 2.2) return 0.0;
+
+            const inRightStair = x >= 8.55 && x <= 11.6 && z >= -11.55 && z <= -4.45;
+            const inRightTop = x >= 8.55 && x <= 11.6 && z < -11.55;
+            const inLeftStair = x >= -11.6 && x <= -8.55 && z >= -11.55 && z <= -4.45;
+            const inLeftTop = x >= -11.6 && x <= -8.55 && z < -11.55;
+
+            const stairT = Math.max(0, Math.min(1, (-4.5 - z) / 7.0));
+
+            // Treppe 1 (Rechts): Ebene 1 (0.0) <-> Ebene 2 (4.2)
+            if (inRightStair && refGroundY <= FLOOR_H + 1.2) {
+                return stairT * FLOOR_H;
+            }
+            if (inRightTop && refGroundY >= 2.0 && refGroundY <= FLOOR_H + 1.5) {
+                return FLOOR_H;
+            }
+
+            // Treppe 2 (Links): Ebene 2 (4.2) <-> Ebene 3 (8.4)
+            if (inLeftStair && refGroundY >= FLOOR_H - 1.2 && refGroundY <= FLOOR_H * 2 + 1.2) {
+                return FLOOR_H + stairT * FLOOR_H;
+            }
+            if (inLeftTop && refGroundY >= FLOOR_H + 2.0 && refGroundY <= FLOOR_H * 2 + 1.5) {
+                return FLOOR_H * 2;
+            }
+
+            // Treppe 3 (Rechts): Ebene 3 (8.4) <-> Ebene 4 Süddach-Sternwarte (12.6)
+            if (inRightStair && refGroundY >= FLOOR_H * 2 - 1.2) {
+                return FLOOR_H * 2 + stairT * FLOOR_H;
+            }
+            if (inRightTop && refGroundY >= FLOOR_H * 2 + 2.0) {
+                return FLOOR_H * 3;
+            }
+
+            // Flache Geschossdecken
+            if (refGroundY >= FLOOR_H * 2.5) return FLOOR_H * 3;
+            if (refGroundY >= FLOOR_H * 1.5) return FLOOR_H * 2;
+            if (refGroundY >= FLOOR_H * 0.5) return FLOOR_H;
+            return 0.0;
+        }
+
+        function applyBuildingCollision(oldX, oldZ, newX, newZ, refGroundY) {
+            const onUpperLevel = refGroundY >= 2.0;
+
+            if (onUpperLevel) {
+                // Auf Ebenen 2, 3 und 4 (Dach) sicher innerhalb des Gebäudes/Dachgeländers bleiben
+                newX = Math.max(-11.1, Math.min(11.1, newX));
+                newZ = Math.max(-12.75, Math.min(-2.35, newZ));
+            } else {
+                // Ebene 1 + Schulhof
+                newX = Math.max(-11.5, Math.min(11.5, newX));
+                newZ = Math.max(-12.75, Math.min(9.5, newZ));
+
+                const wallZFront = -1.3;
+                const wallZBack = -2.25;
+                const doorHalfW = 1.85;
+
+                // Vorderwand Ebene 1 mit begehbarem Haupteingang
+                if (newZ < wallZFront && newZ > wallZBack && Math.abs(newX) > doorHalfW) {
+                    if (oldZ >= wallZFront) newZ = wallZFront;
+                    else if (oldZ <= wallZBack) newZ = wallZBack;
+                    else newX = Math.sign(newX) * doorHalfW;
+                }
+
+                if (newZ < wallZFront) {
+                    newX = Math.max(-11.0, Math.min(11.1, newX));
+                }
+            }
+
+            // Seitliche Schutzgeländer der Treppenlöcher (verhindern seitliches Hineinfallen!)
+            const blockRail = (xEdge, zMin, zMax) => {
+                if (newZ >= zMin && newZ <= zMax) {
+                    if (oldX <= xEdge && newX > xEdge - 0.35) newX = xEdge - 0.35;
+                    else if (oldX >= xEdge && newX < xEdge + 0.35) newX = xEdge + 0.35;
+                }
+            };
+
+            if (refGroundY < 2.2) {
+                // Ebene 1: Seitenwand/Geländer von Treppe 1 rechts (nur vorne bei z=-4.5 betretbar)
+                blockRail(8.5, -12.8, -4.55);
+                // KI-Terminal im PZ
+                if (Math.abs(newX) < 2.25 && newZ < -9.35) {
+                    if (oldZ >= -9.35) newZ = -9.35;
+                    else newX = oldX < 0 ? -2.25 : 2.25;
+                }
+            } else if (refGroundY < 6.3) {
+                // Ebene 2: Geländer rechts (Treppe 1) & links (Treppe 2)
+                blockRail(8.5, -11.3, -4.55);
+                blockRail(-8.5, -12.8, -4.55);
+                // Planetarium-Kuppel Mitte hinten
+                if (Math.hypot(newX, newZ + 10.3) < 2.65) {
+                    const ang = Math.atan2(newX, newZ + 10.3);
+                    newX = Math.sin(ang) * 2.65;
+                    newZ = -10.3 + Math.cos(ang) * 2.65;
+                }
+            } else if (refGroundY < 10.5) {
+                // Ebene 3: Geländer links (Treppe 2) & rechts (Treppe 3 zur Sternwarte!)
+                blockRail(-8.5, -11.3, -4.55);
+                blockRail(8.5, -12.8, -4.55);
+            } else {
+                // Ebene 4 (Süddach-Sternwarte): Geländer um Dachausstieg rechts
+                blockRail(8.5, -11.3, -4.55);
+                // Kontrollraum-Container (x -10.1..-4.1, z -12.6..-8.55)
+                if (newX > -10.2 && newX < -4.05 && newZ < -8.45) {
+                    if (oldZ >= -8.45) newZ = -8.45;
+                    else newX = oldX < -7.1 ? -10.2 : -4.05;
+                }
+                // Station 7 Wände (mit begehbarem Eingang vorne bei x in [0.6, 2.6])
+                if (newX > -1.35 && newX < 4.55 && newZ < -8.25) {
+                    const inDoor = newX >= 0.7 && newX <= 2.5;
+                    if (!inDoor && oldZ >= -8.25) newZ = -8.25;
+                }
+            }
+
+            return { x: newX, z: newZ };
+        }
+
+        function getFloorId(y, z) {
+            if (y < 2.0 && z >= -1.75) return 'yard';
+            if (y < 2.2) return 1;
+            if (y < 6.4) return 2;
+            if (y < 10.6) return 3;
+            return 4;
+        }
+
+        function updateFloorButtons(floorId) {
+            const ids = ['yard', 1, 2, 3, 4];
+            ids.forEach((id) => {
+                const btn = document.getElementById(`floor-btn-${id}`);
+                if (!btn) return;
+                const active = id === floorId;
+                btn.classList.toggle('bg-emerald-500/35', active);
+                btn.classList.toggle('border-emerald-400', active);
+                btn.classList.toggle('text-emerald-200', active);
+                btn.classList.toggle('bg-slate-800/80', !active);
+                btn.classList.toggle('border-slate-700', !active);
+                btn.classList.toggle('text-slate-300', !active);
+            });
+        }
+
+        function warpToFloor(floorId) {
+            otter3D.targetPos = null;
+            if (floorId === 'yard') {
+                otter3D.x = 0; otter3D.z = 4.6; otter3D.groundY = 0;
+            } else if (floorId === 1) {
+                otter3D.x = 0; otter3D.z = -4.2; otter3D.groundY = 0;
+            } else if (floorId === 2) {
+                otter3D.x = 0; otter3D.z = -3.6; otter3D.groundY = FLOOR_H;
+            } else if (floorId === 3) {
+                otter3D.x = 0; otter3D.z = -4.0; otter3D.groundY = FLOOR_H * 2;
+            } else if (floorId === 4) {
+                otter3D.x = -1.2; otter3D.z = -6.0; otter3D.groundY = FLOOR_H * 3;
+            }
+            otter3D.y = otter3D.groundY;
+            otter3D.vy = 0;
+            otter3D.isGrounded = true;
+            otter3D.jumpsRemaining = 2;
+            spawn3DBurst(otter3D.x, otter3D.y + 0.9, otter3D.z, 20, true);
+            SoundFX.playJump(true);
+            updateLocationStatus(true);
+        }
+
+        function toggleStageSize() {
+            isStageExpanded = !isStageExpanded;
+            const btn = document.getElementById('btn-stage-size');
+            if (isStageExpanded) {
+                container.classList.remove('h-[440px]', 'sm:h-[520px]', 'md:h-[580px]');
+                container.classList.add('h-[78vh]', 'min-h-[540px]');
+                if (btn) btn.textContent = '⛶ Normal';
+            } else {
+                container.classList.remove('h-[78vh]', 'min-h-[540px]');
+                container.classList.add('h-[440px]', 'sm:h-[520px]', 'md:h-[580px]');
+                if (btn) btn.textContent = '⛶ Größer';
+            }
+            setTimeout(onWindowResize, 60);
+            setTimeout(onWindowResize, 320);
+        }
+
+        function updateLocationStatus(forceSpeech = false) {
+            const floorId = getFloorId(otter3D.groundY, otter3D.z);
+            const badge = document.getElementById('location-badge');
+
+            if (floorId !== currentFloorId || forceSpeech) {
+                currentFloorId = floorId;
+                updateFloorButtons(floorId);
+
+                const meta = {
+                    yard: { text: '🌳 Rechenturm-Vorplatz', cls: 'bg-emerald-950/90 border-emerald-400/50 text-emerald-300', speech: '„Vor dem Rechenturm! Lauf durch den Haupteingang ins PZ oder nutze die Ebenen-Leiste!“' },
+                    1: { text: '🏛️ Ebene 1: PZ • Bibi • Sekretariat 116 • Mensa', cls: 'bg-amber-950/90 border-amber-400/60 text-amber-300', speech: '„Ebene 1 (PZ): Rechts Sekretariat 116 & Treppe hoch, links Bibliothek & Mensa, Mitte Kapitel 1!“' },
+                    2: { text: '🌌 Ebene 2: MINT-Trakt & Rechenturm-Planetarium', cls: 'bg-purple-950/90 border-purple-400/60 text-purple-300', speech: '„Ebene 2: Das selbstgebaute Rechenturm-Planetarium! Links geht die Treppe hoch zu Astro-Raum 327!“' },
+                    3: { text: '🔬 Ebene 3: Astro-Kursraum 327 & MINT-EC', cls: 'bg-sky-950/90 border-sky-400/60 text-sky-300', speech: '„Ebene 3: Astro-Kursraum 327 (vernetzt mit der Sternwarte)! Rechts die Treppe hoch aufs Süddach!“' },
+                    4: { text: '🔭 Ebene 4: Rechenturm-Sternwarte (Süddach • 350m ü. NN)', cls: 'bg-cyan-950/90 border-cyan-400/70 text-cyan-200', speech: '„Willkommen auf der Rechenturm-Sternwarte! 6 Beobachtungsinseln, Kontrollraum & Station 7 mit Schiebedach + 50cm CDK 20!“' }
+                }[floorId];
+
+                if (badge && meta) {
+                    badge.textContent = meta.text;
+                    badge.className = `px-2 py-1 rounded-lg backdrop-blur border font-mono text-[11px] font-bold shadow ${meta.cls}`;
+                }
+                if (meta && screens.game.classList.contains('hidden')) {
+                    setOtterSpeech(meta.speech, 5500);
+                }
+            }
+        }
+
+        function animate3D(now) {
+            const rawDt = (performance.now() - (lastTime || performance.now())) / 1000;
+            lastTime = performance.now();
+            const dt = Math.min(rawDt, 0.05);
+
+            // Lebendige CFG-Animationen (Hologramm, Sonnensystem, Fernmeldeturm, Teleskope & Schiebedach!)
+            if (interiorHoloCore) {
+                interiorHoloCore.rotation.y += dt * 1.4;
+                interiorHoloCore.rotation.x += dt * 0.7;
+                interiorHoloCore.position.y = 1.72 + Math.sin(now * 0.004) * 0.1;
+            }
+            if (solarSystemGroup) {
+                solarSystemGroup.rotation.y += dt * 0.55;
+            }
+            if (towerBeacon) {
+                towerBeacon.visible = Math.floor(now / 650) % 2 === 0;
+            }
+            if (cdk20Telescope) {
+                cdk20Telescope.rotation.y = Math.sin(now * 0.0004) * 0.55;
+            }
+            celestronTelescopes.forEach((sc, idx) => {
+                sc.rotation.y = (idx - 2.5) * 0.16 + Math.sin(now * 0.0005 + idx) * 0.12;
+            });
+
+            // Station 7 Roll-Off Schiebedach fährt automatisch auf, sobald man auf der Sternwarte ist!
+            const onRoof = otter3D.groundY >= FLOOR_H * 2.5;
+            const targetRoofOpen = onRoof ? 1 : 0;
+            roofOpenAmount += (targetRoofOpen - roofOpenAmount) * Math.min(1, dt * 2.2);
+            if (station7Roof) {
+                station7Roof.position.x = 1.6 - roofOpenAmount * 5.2;
+            }
+
+            if (holoRingMesh) {
+                holoRingMesh.rotation.z += dt * 1.4;
+                const pulse = 1 + Math.sin(now * 0.005) * 0.08;
+                holoRingMesh.scale.set(pulse, pulse, 1);
+            }
+
+            // Automatische Schiebetüren am CFG-Haupteingang (Ebene 1)
+            const nearDoor = otter3D.groundY < 1.5 && Math.abs(otter3D.x) < 3.4 && otter3D.z > -4.3 && otter3D.z < 1.8;
+            const targetDoorOpen = nearDoor ? 1 : 0;
+            doorOpenAmount += (targetDoorOpen - doorOpenAmount) * Math.min(1, dt * 6.5);
+            if (leftSlidingDoor && rightSlidingDoor) {
+                leftSlidingDoor.position.x = -1.08 - doorOpenAmount * 1.95;
+                rightSlidingDoor.position.x = 1.08 + doorOpenAmount * 1.95;
+            }
+
+            // Pfeiltasten, WASD & Touch-Steuerung
+            let inX = 0, inZ = 0;
+            const isTyping = document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
+            const modalOpen = !document.getElementById('admin-modal').classList.contains('hidden') || minigameActive;
+            if (!isTyping && !modalOpen) {
+                if (keysPressed['KeyA'] || keysPressed['ArrowLeft']) inX -= 1;
+                if (keysPressed['KeyD'] || keysPressed['ArrowRight']) inX += 1;
+                if (keysPressed['KeyW'] || keysPressed['ArrowUp']) inZ -= 1;
+                if (keysPressed['KeyS'] || keysPressed['ArrowDown']) inZ += 1;
+            }
+            if (virtualMove.left) inX -= 1;
+            if (virtualMove.right) inX += 1;
+            if (virtualMove.forward) inZ -= 1;
+            if (virtualMove.backward) inZ += 1;
+
+            const oldX = otter3D.x;
+            const oldZ = otter3D.z;
+            let nextX = oldX;
+            let nextZ = oldZ;
+
+            if (inX !== 0 || inZ !== 0) {
+                otter3D.targetPos = null;
+                const len = Math.hypot(inX, inZ);
+                inX /= len;
+                inZ /= len;
+                const sinY = Math.sin(camYaw);
+                const cosY = Math.cos(camYaw);
+                const moveX = inX * cosY + inZ * sinY;
+                const moveZ = -inX * sinY + inZ * cosY;
+
+                nextX = oldX + moveX * otter3D.moveSpeed * dt;
+                nextZ = oldZ + moveZ * otter3D.moveSpeed * dt;
+                otter3D.facingAngle = Math.atan2(moveX, moveZ);
+                otter3D.walkPhase += dt * 15;
+                if (otter3D.isGrounded && otter3D.state !== 'celebrate') otter3D.state = 'run';
+            } else if (otter3D.targetPos) {
+                let destX = otter3D.targetPos.x;
+                let destZ = otter3D.targetPos.z;
+                const crossingOut = otter3D.groundY < 1.5 && oldZ < -1.75 && destZ > -1.45 && (Math.abs(oldX) > 1.35 || Math.abs(destX) > 1.35);
+                const crossingIn = otter3D.groundY < 1.5 && oldZ > -1.45 && destZ < -1.75 && (Math.abs(oldX) > 1.35 || Math.abs(destX) > 1.35);
+                if (crossingOut) {
+                    destX = 0; destZ = -0.8;
+                } else if (crossingIn) {
+                    destX = 0; destZ = -2.8;
+                }
+                const dx = destX - oldX;
+                const dz = destZ - oldZ;
+                const dist = Math.hypot(dx, dz);
+                if (dist > 0.14) {
+                    const step = Math.min(dist, otter3D.moveSpeed * 0.9 * dt);
+                    nextX = oldX + (dx / dist) * step;
+                    nextZ = oldZ + (dz / dist) * step;
+                    otter3D.facingAngle = Math.atan2(dx, dz);
+                    otter3D.walkPhase += dt * 15;
+                    if (otter3D.isGrounded && otter3D.state !== 'celebrate') otter3D.state = 'run';
+                } else if (!crossingOut && !crossingIn) {
+                    otter3D.targetPos = null;
+                    otter3D.facingAngle = 0;
+                    if (otter3D.isGrounded) otter3D.state = 'idle';
+                }
+            } else if (otter3D.isGrounded && otter3D.state === 'run') {
+                otter3D.state = 'idle';
+            }
+
+            const resolved = applyBuildingCollision(oldX, oldZ, nextX, nextZ, otter3D.groundY);
+            otter3D.x = resolved.x;
+            otter3D.z = resolved.z;
+
+            // Neue Bodenhöhe inkl. begehbarer Treppenhäuser berechnen
+            const newGroundY = getFloorHeight(otter3D.x, otter3D.z, otter3D.groundY);
+            otter3D.groundY = newGroundY;
+
+            updateLocationStatus();
+            updateChapterPortals(dt, now);
+
+            const isInsideFloor = otter3D.z < -1.75 && otter3D.groundY < FLOOR_H * 2.75;
+            if (!otter3D.isGrounded) {
+                otter3D.y += otter3D.vy * dt;
+                otter3D.vy -= otter3D.gravity * dt;
+                if (isInsideFloor && otter3D.y > otter3D.groundY + 1.85) {
+                    otter3D.y = otter3D.groundY + 1.85;
+                    if (otter3D.vy > 0) otter3D.vy = 0;
+                }
+                if (otter3D.isFlipping) {
+                    otter3D.flipAngle += dt * 11.5;
+                    if (otter3D.flipAngle >= Math.PI * 2) { otter3D.flipAngle = 0; otter3D.isFlipping = false; }
+                }
+                if (otter3D.y <= otter3D.groundY) {
+                    otter3D.y = otter3D.groundY;
+                    otter3D.vy = 0;
+                    otter3D.isGrounded = true;
+                    otter3D.jumpsRemaining = 2;
+                    otter3D.isFlipping = false;
+                    otter3D.flipAngle = 0;
+                    otter3D.scaleX = 1.24; otter3D.scaleY = 0.78; otter3D.scaleZ = 1.24;
+                    spawn3DBurst(otter3D.x, otter3D.groundY + 0.1, otter3D.z, 7, false);
+                    if (otter3D.state === 'jump') otter3D.state = 'idle';
+                }
+            } else {
+                otter3D.y = otter3D.groundY;
+            }
+
+            otter3D.scaleX += (1 - otter3D.scaleX) * Math.min(1, dt * 14);
+            otter3D.scaleY += (1 - otter3D.scaleY) * Math.min(1, dt * 14);
+            otter3D.scaleZ += (1 - otter3D.scaleZ) * Math.min(1, dt * 14);
+
+            otterGroup.position.set(otter3D.x, otter3D.y, otter3D.z);
+            otterGroup.rotation.y = otter3D.facingAngle;
+
+            const breathe = otter3D.isGrounded ? Math.sin(now * 0.005) * 0.03 : 0;
+            otterBodyPivot.scale.set(otter3D.scaleX - breathe * 0.4, otter3D.scaleY + breathe, otter3D.scaleZ - breathe * 0.4);
+            otterBodyPivot.rotation.x = otter3D.isFlipping ? otter3D.flipAngle : 0;
+
+            otter3D.tailPhase += dt * (otter3D.state === 'celebrate' ? 16 : 7);
+            otterTailGroup.rotation.y = Math.sin(otter3D.tailPhase) * 0.42;
+
+            if (otter3D.state === 'run') {
+                const swing = Math.sin(otter3D.walkPhase) * 0.65;
+                otterLeftLeg.position.z = 0.08 + swing * 0.28;
+                otterRightLeg.position.z = 0.08 - swing * 0.28;
+                otterLeftArm.rotation.x = -swing; otterRightArm.rotation.x = swing;
+            } else if (!otter3D.isGrounded || otter3D.state === 'celebrate') {
+                otterLeftArm.rotation.z = 2.4; otterRightArm.rotation.z = -2.4;
+                otterLeftArm.rotation.x = 0; otterRightArm.rotation.x = 0;
+            } else {
+                otterLeftLeg.position.z = 0.08; otterRightLeg.position.z = 0.08;
+                otterLeftArm.rotation.z = 0.15; otterRightArm.rotation.z = -0.15;
+            }
+
+            for (let i = particles3D.length - 1; i >= 0; i--) {
+                const p = particles3D[i];
+                p.mesh.position.x += p.vx * dt; p.mesh.position.y += p.vy * dt; p.mesh.position.z += p.vz * dt;
+                p.vy -= 11 * dt; p.life -= dt; p.mesh.material.opacity = Math.max(0, p.life / p.maxLife);
+                if (p.life <= 0) {
+                    scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh.material.dispose();
+                    particles3D.splice(i, 1);
+                }
+            }
+
+            // Kamera-Logik für alle 4 Ebenen (Schulhof, Innen-Ebenen 1–3, Freiluft-Sternwarte Ebene 4!)
+            let desiredCamPos = new THREE.Vector3();
+            let lookTarget = new THREE.Vector3();
+            const floorBaseY = Math.floor((otter3D.groundY + 0.5) / FLOOR_H) * FLOOR_H;
+
+            if (currentCamModeIdx === 0) {
+                if (onRoof) {
+                    // Freier weiter Panorama-Verfolger auf der CFG-Sternwarte!
+                    const dist = 7.6;
+                    desiredCamPos.set(
+                        otter3D.x + Math.sin(camYaw) * dist,
+                        otter3D.y + 3.2 + camPitch * 3.8,
+                        otter3D.z + Math.cos(camYaw) * dist
+                    );
+                    lookTarget.set(otter3D.x * 0.55, otter3D.y + 1.35, otter3D.z - 2.6);
+                } else if (isInsideFloor) {
+                    // Architektur-Cutaway-Ansicht für die CFG-Innenräume (Ebene 1–3)
+                    const dist = 6.6;
+                    const cx = Math.max(-10.5, Math.min(10.5, otter3D.x + Math.sin(camYaw) * dist));
+                    const cy = floorBaseY + 2.55 + camPitch * 1.45;
+                    const cz = Math.max(-12.2, otter3D.z + Math.cos(camYaw) * dist);
+                    desiredCamPos.set(cx, cy, cz);
+                    lookTarget.set(otter3D.x * 0.72, otter3D.groundY + 1.5, otter3D.z - 2.8);
+                } else {
+                    // Weiter Schulhof-Blick, damit Dotter + alle 4 CFG-Ebenen, Sternwarte & Fernmeldeturm komplett im Bild sind!
+                    const dist = 15.2;
+                    desiredCamPos.set(otter3D.x + Math.sin(camYaw) * dist, 5.2 + camPitch * 5.2 + otter3D.y * 0.35, otter3D.z + Math.cos(camYaw) * dist);
+                    lookTarget.set(otter3D.x * 0.4, 4.0, -3.8);
+                }
+            } else if (currentCamModeIdx === 1) {
+                if (onRoof) {
+                    const dist = 15.0;
+                    desiredCamPos.set(Math.sin(camYaw) * dist, FLOOR_H * 3 + 6.8 + camPitch * 4.0, -7.0 + Math.cos(camYaw) * dist);
+                    lookTarget.set(0, FLOOR_H * 3 + 1.2, -7.2);
+                } else if (isInsideFloor) {
+                    desiredCamPos.set(Math.sin(camYaw) * 8.5, floorBaseY + 3.1, 3.2);
+                    lookTarget.set(0, floorBaseY + 1.5, -8.5);
+                } else {
+                    const dist = 24.0;
+                    desiredCamPos.set(Math.sin(camYaw) * dist, 9.2 + camPitch * 6.5, -1.0 + dist * Math.cos(camYaw));
+                    lookTarget.set(0, 6.8, -6.5);
+                }
+            } else {
+                const dist = isInsideFloor ? 4.4 : 4.2;
+                const cy = isInsideFloor ? (floorBaseY + 2.1) : (otter3D.y + 1.85);
+                desiredCamPos.set(
+                    isInsideFloor ? Math.max(-10.5, Math.min(10.5, otter3D.x + Math.sin(camYaw) * dist)) : (otter3D.x + Math.sin(camYaw) * dist),
+                    cy,
+                    isInsideFloor ? Math.max(-12.2, otter3D.z + Math.cos(camYaw) * dist) : (otter3D.z + Math.cos(camYaw) * dist)
+                );
+                lookTarget.set(otter3D.x, otter3D.y + 1.35, otter3D.z);
+            }
+
+            camera.position.lerp(desiredCamPos, Math.min(1, dt * 7));
+            camera.lookAt(lookTarget);
+
+            // Vorderfassade im Innenraum-Modus sauber als Cutaway ausblenden, draußen & auf dem Dach komplett sichtbar!
+            const needFacadeCutaway = isInsideFloor;
+            if (frontFacadeGroup) {
+                frontFacadeGroup.visible = !needFacadeCutaway;
+            }
+            const targetFacadeOpacity = needFacadeCutaway ? 0.14 : 1.0;
+            frontFacadeMats.forEach((m) => {
+                m.opacity += (targetFacadeOpacity - m.opacity) * Math.min(1, dt * 8);
+            });
+
+            renderer.render(scene, camera);
+            requestAnimationFrame(animate3D);
+        }
+        let lastTime = 0;
+
+        /**
+         * =========================================================================
+         * 4. CFG ADMIN-PANEL LOGIK (Passwort: "Urban")
+         * =========================================================================
+         */
+        function openAdminModal() {
+            const modal = document.getElementById('admin-modal');
+            const authBox = document.getElementById('admin-auth-box');
+            const ctrlBox = document.getElementById('admin-controls-box');
+            const errMsg = document.getElementById('admin-error-msg');
+            const passInput = document.getElementById('admin-pass-input');
+
+            modal.classList.remove('hidden');
+            errMsg.classList.add('hidden');
+            if (adminTrigger.authenticated) {
+                authBox.classList.add('hidden');
+                ctrlBox.classList.remove('hidden');
+            } else {
+                authBox.classList.remove('hidden');
+                ctrlBox.classList.add('hidden');
+                passInput.value = '';
+                setTimeout(() => passInput.focus(), 50);
+            }
+            SoundFX.playSuccess();
+        }
+
+        function closeAdminModal() {
+            document.getElementById('admin-modal').classList.add('hidden');
+        }
+
+        function verifyAdminPassword(event) {
+            if (event) event.preventDefault();
+            const passInput = document.getElementById('admin-pass-input');
+            const pass = passInput.value.trim();
+            if (pass === 'Urban') {
+                adminTrigger.authenticated = true;
+                document.getElementById('admin-auth-box').classList.add('hidden');
+                document.getElementById('admin-controls-box').classList.remove('hidden');
+                document.getElementById('admin-error-msg').classList.add('hidden');
+                SoundFX.playSuccess();
+            } else {
+                const err = document.getElementById('admin-error-msg');
+                err.classList.remove('hidden');
+                passInput.classList.remove('animate-shake');
+                void passInput.offsetWidth;
+                passInput.classList.add('animate-shake');
+                passInput.select();
+                SoundFX.playError();
+            }
+        }
+
+        function adminLogout() {
+            adminTrigger.authenticated = false;
+            document.getElementById('admin-controls-box').classList.add('hidden');
+            document.getElementById('admin-auth-box').classList.remove('hidden');
+            document.getElementById('admin-pass-input').value = '';
+            document.getElementById('admin-error-msg').classList.add('hidden');
+        }
+
+        function adminBypassTask() {
+            closeAdminModal();
+            if (screens.game.classList.contains('hidden')) {
+                setOtterSpeech('„Starte zuerst ein Kapitel, damit der Admin-Bypass eine Aufgabe lösen kann!“', 3500);
+                return;
+            }
+            const chapter = CHAPTERS[gameState.currentChapter];
+            const task = chapter.tasks[gameState.currentTaskIndex];
+            document.getElementById('answer-input').value = task.correctAnswer;
+            handleAnswerSubmit(new Event('submit'));
+        }
+
+        function adminUnlockAll() {
+            gameState.completedChapters[1] = true;
+            gameState.completedChapters[2] = true;
+            updateMenuBadges();
+            closeAdminModal();
+            setOtterSpeech('„Admin-Befehl: Alle Kapitel als geschafft markiert!“', 3500);
+            SoundFX.playSuccess();
+        }
+
+        function adminAddPoints(pts) {
+            gameState.totalScore += pts;
+            updateHUD();
+            closeAdminModal();
+            triggerOtterCelebrate();
+            setOtterSpeech(`„Admin-Bonus: +${pts} Punkte erhalten!“`, 3000);
+        }
+
+        function adminToggleInterior() {
+            closeAdminModal();
+            if (currentFloorId === 'yard') warpToFloor(1);
+            else if (currentFloorId === 1) warpToFloor(2);
+            else if (currentFloorId === 2) warpToFloor(3);
+            else if (currentFloorId === 3) warpToFloor(4);
+            else warpToFloor('yard');
+        }
+
+        function adminToggleSuperJump() {
+            otter3D.superJump = !otter3D.superJump;
+            const btn = document.getElementById('btn-admin-superjump');
+            if (btn) {
+                btn.firstElementChild.textContent = `🦘 Super-Sprung: ${otter3D.superJump ? 'AN' : 'AUS'}`;
+            }
+            SoundFX.playJump(otter3D.superJump);
+        }
+
+        function adminSetSpeed() {
+            const val = parseFloat(document.getElementById('admin-speed-input').value);
+            if (!isNaN(val) && val > 0) {
+                otter3D.moveSpeed = Math.max(1, Math.min(25, val));
+                setOtterSpeech(`„Admin-Speed aktiv: Geschwindigkeit ${otter3D.moveSpeed}!“`, 2800);
+            }
+            closeAdminModal();
+        }
+
+        /**
+         * =========================================================================
+         * 5. MINISPIEL: OTTER MATH DASH
+         * =========================================================================
+         */
+        let minigameActive = false;
+        let mgScore = 0;
+        let mgOtter = { y: 200, vy: 0, grounded: true };
+        let mgObstacles = [];
+        let mgFrame = 0;
+
+        function openMinigame() {
+            document.getElementById('minigame-modal').classList.remove('hidden');
+            document.getElementById('mg-overlay').classList.remove('hidden');
+        }
+
+        function closeMinigame() {
+            document.getElementById('minigame-modal').classList.add('hidden');
+            minigameActive = false;
+        }
+
+        function startMinigameRun() {
+            document.getElementById('mg-overlay').classList.add('hidden');
+            minigameActive = true;
+            mgScore = 0;
+            mgObstacles = [];
+            mgFrame = 0;
+            mgOtter = { y: 220, vy: 0, grounded: true };
+            requestAnimationFrame(updateMinigame);
+        }
+
+        function updateMinigame() {
+            if (!minigameActive) return;
+            const canvas = document.getElementById('minigame-canvas');
+            const ctx = canvas.getContext('2d');
+            mgFrame++;
+
+            ctx.fillStyle = '#0f1b17';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#28463b';
+            ctx.fillRect(0, 240, canvas.width, 40);
+
+            if (keysPressed['Space'] || keysPressed['ArrowUp']) {
+                if (mgOtter.grounded) {
+                    mgOtter.vy = -10.5;
+                    mgOtter.grounded = false;
+                    SoundFX.playJump(false);
+                }
+            }
+
+            mgOtter.vy += 0.55;
+            mgOtter.y += mgOtter.vy;
+            if (mgOtter.y >= 220) {
+                mgOtter.y = 220; mgOtter.vy = 0; mgOtter.grounded = true;
+            }
+
+            if (mgFrame % 90 === 0) {
+                mgObstacles.push({ x: canvas.width, type: Math.random() > 0.5 ? 'wrong' : 'correct', text: Math.random() > 0.5 ? '4x3=7 (Falsch)' : '12 (Richtig)' });
+            }
+
+            for (let i = mgObstacles.length - 1; i >= 0; i--) {
+                let obs = mgObstacles[i];
+                obs.x -= 4.2;
+                ctx.fillStyle = obs.type === 'wrong' ? '#ef4444' : '#facc15';
+                ctx.fillRect(obs.x, 200, 36, 36);
+                ctx.fillStyle = '#0f1b17'; ctx.font = '11px monospace';
+                ctx.fillText(obs.text, obs.x + 2, 222);
+
+                if (obs.x < 100 && obs.x > 60 && mgOtter.y > 190) {
+                    if (obs.type === 'correct') {
+                        mgScore += 50; SoundFX.playSuccess();
+                    } else {
+                        mgScore = Math.max(0, mgScore - 30); SoundFX.playError();
+                    }
+                    mgObstacles.splice(i, 1);
+                }
+                if (obs.x < -50) mgObstacles.splice(i, 1);
+            }
+
+            ctx.fillStyle = '#9c6635';
+            ctx.beginPath(); ctx.arc(80, mgOtter.y, 18, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath(); ctx.arc(80, mgOtter.y - 12, 10, 0, Math.PI * 2); ctx.fill();
+
+            document.getElementById('mg-score').textContent = mgScore;
+            requestAnimationFrame(updateMinigame);
+        }
+
+        /**
+         * =========================================================================
+         * 6. SPIEL-STEUERUNG & KORREKTUR-LOGIK
+         * =========================================================================
+         */
+        const gameState = {
+            currentChapter: 1,
+            currentTaskIndex: 0,
+            totalScore: 0,
+            chapterScore: 0,
+            combo: 1,
+            firstTryCorrectCount: 0,
+            currentTaskHadMistake: false,
+            taskSolved: false,
+            completedChapters: { 1: false, 2: false }
+        };
+
+        const screens = {
+            menu: document.getElementById('screen-menu'),
+            game: document.getElementById('screen-game'),
+            summary: document.getElementById('screen-summary')
+        };
+
+        const els = {
+            hudScore: document.getElementById('hud-score'),
+            hudCombo: document.getElementById('hud-combo'),
+            btnHome: document.getElementById('btn-home'),
+            badgeCh1: document.getElementById('badge-ch1'),
+            badgeCh2: document.getElementById('badge-ch2'),
+            chapterLabel: document.getElementById('game-chapter-label'),
+            progressText: document.getElementById('game-progress-text'),
+            calibrationBar: document.getElementById('calibration-bar'),
+            scanId: document.getElementById('scan-id'),
+            scanTopic: document.getElementById('scan-topic'),
+            scanEquation: document.getElementById('scan-equation'),
+            scanAiThought: document.getElementById('scan-ai-thought'),
+            attemptIndicator: document.getElementById('attempt-indicator'),
+            promptMathClean: document.getElementById('prompt-math-clean'),
+            answerInput: document.getElementById('answer-input'),
+            btnSubmit: document.getElementById('btn-submit'),
+            feedbackBox: document.getElementById('feedback-box'),
+            feedbackTitle: document.getElementById('feedback-title'),
+            feedbackExplanation: document.getElementById('feedback-explanation'),
+            btnNext: document.getElementById('btn-next'),
+            btnNextLabel: document.getElementById('btn-next-label'),
+            hintFooter: document.getElementById('hint-footer'),
+            summaryStars: document.getElementById('summary-stars'),
+            summaryBadge: document.getElementById('summary-badge'),
+            summaryTitle: document.getElementById('summary-title'),
+            summarySubtitle: document.getElementById('summary-subtitle'),
+            summaryScore: document.getElementById('summary-score'),
+            summaryAccuracy: document.getElementById('summary-accuracy'),
+            summaryGrade: document.getElementById('summary-grade'),
+            btnNextChapter: document.getElementById('btn-next-chapter')
+        };
+
+        let speechTimeout = null;
+        function setOtterSpeech(text, duration = 3800) {
+            const speechEl = document.getElementById('otter-speech');
+            if (!speechEl) return;
+            speechEl.textContent = text;
+            if (speechTimeout) clearTimeout(speechTimeout);
+            if (duration > 0) {
+                speechTimeout = setTimeout(() => {
+                    if (!screens.game.classList.contains('hidden')) {
+                        speechEl.textContent = "„Rechne die Aufgabe auf dem Rechenturm-Scan genau nach!“";
+                    }
+                }, duration);
+            }
+        }
+
+        function switchScreen(targetName) {
+            Object.keys(screens).forEach(key => {
+                if (key === targetName) screens[key].classList.remove('hidden');
+                else screens[key].classList.add('hidden');
+            });
+            if (targetName === 'menu') {
+                els.btnHome.classList.add('hidden');
+                if (holoTerminalGroup) holoTerminalGroup.visible = false;
+                // Falls Dotter beim Zurückkehren ins Menü gerade auf einem Start-Portal steht, nicht sofort neu auslösen
+                chapterPortals.forEach((p) => {
+                    if (Math.abs(otter3D.groundY - p.y) < 1.3 && Math.hypot(otter3D.x - p.x, otter3D.z - p.z) <= p.radius + 0.25) {
+                        portalState.lockedId = p.id;
+                    }
+                });
+                updateMenuBadges();
+                setOtterSpeech("„Erkunde alle 4 Ebenen des Rechenturms – von PZ & Bibi über Planetarium & Raum 327 bis zur Sternwarte!“", 0);
+            } else {
+                els.btnHome.classList.remove('hidden');
+            }
+        }
+
+        function showMenu() { switchScreen('menu'); }
+
+        function updateMenuBadges() {
+            if (gameState.completedChapters[1]) {
+                els.badgeCh1.textContent = "✓ Kalibriert (100%)";
+                els.badgeCh1.className = "text-xs font-mono font-bold text-emerald-400";
+            }
+            if (gameState.completedChapters[2]) {
+                els.badgeCh2.textContent = "✓ Kalibriert (100%)";
+                els.badgeCh2.className = "text-xs font-mono font-bold text-emerald-400";
+            }
+        }
+
+        function updateHUD() {
+            els.hudScore.textContent = gameState.totalScore;
+            els.hudCombo.textContent = `x${gameState.combo}`;
+        }
+
+        function startChapter(chapterNum) {
+            if (!CHAPTERS[chapterNum]) return;
+            SoundFX.init();
+            gameState.currentChapter = chapterNum;
+            gameState.currentTaskIndex = 0;
+            gameState.chapterScore = 0;
+            gameState.firstTryCorrectCount = 0;
+            gameState.taskSolved = false;
+            gameState.currentTaskHadMistake = false;
+
+            els.chapterLabel.textContent = CHAPTERS[chapterNum].title;
+            switchScreen('game');
+            loadTask();
+        }
+
+        function loadTask() {
+            const chapter = CHAPTERS[gameState.currentChapter];
+            const task = chapter.tasks[gameState.currentTaskIndex];
+            gameState.taskSolved = false;
+            gameState.currentTaskHadMistake = false;
+
+            if (task.targetPos) {
+                const ty = task.targetPos.y || 0;
+                // Falls Aufgabe auf einer anderen Ebene liegt (z.B. Kapitel 2 auf der Dach-Sternwarte), Dotter sanft dorthin bringen
+                if (Math.abs(otter3D.groundY - ty) > 1.5) {
+                    otter3D.x = task.targetPos.x;
+                    otter3D.z = task.targetPos.z + 1.2;
+                    otter3D.groundY = ty;
+                    otter3D.y = ty;
+                    otter3D.vy = 0;
+                    otter3D.isGrounded = true;
+                    updateLocationStatus(false);
+                }
+                holoTerminalGroup.visible = true;
+                holoTerminalGroup.position.set(task.targetPos.x, ty + 0.05, task.targetPos.z);
+                otter3D.targetPos = { x: task.targetPos.x, z: task.targetPos.z };
+            }
+            setOtterSpeech(`„Scan ${gameState.currentTaskIndex + 1}/${chapter.tasks.length}: Prüfe ${task.expression}!“`, 3500);
+
+            const percent = Math.round((gameState.currentTaskIndex / chapter.tasks.length) * 100);
+            els.calibrationBar.style.width = `${percent}%`;
+            els.progressText.textContent = `KI-LERNFORTSCHRITT: ${percent}% (Scan ${gameState.currentTaskIndex + 1}/${chapter.tasks.length})`;
+
+            els.scanId.textContent = task.id;
+            els.scanTopic.textContent = `Kategorie: ${task.topic}`;
+            els.scanEquation.innerHTML = `${task.expression} = <span class="text-red-600 line-through decoration-4 decoration-red-500">${task.wrongAnswer}</span>`;
+            els.scanAiThought.textContent = task.aiThought;
+            els.promptMathClean.textContent = task.expression;
+
+            els.answerInput.value = "";
+            els.answerInput.disabled = false;
+            els.btnSubmit.disabled = false;
+            els.btnSubmit.classList.remove('opacity-50', 'cursor-not-allowed');
+            els.feedbackBox.classList.add('hidden');
+            els.btnNext.classList.add('hidden');
+            els.hintFooter.classList.remove('hidden');
+
+            setTimeout(() => { els.answerInput.focus(); }, 50);
+        }
+
+        function handleAnswerSubmit(event) {
+            event.preventDefault();
+            if (gameState.taskSolved) { nextTask(); return; }
+            const rawValue = els.answerInput.value.trim();
+            if (rawValue === "") return;
+            const userAnswer = Number(rawValue);
+            const chapter = CHAPTERS[gameState.currentChapter];
+            const task = chapter.tasks[gameState.currentTaskIndex];
+
+            if (userAnswer === task.correctAnswer) {
+                gameState.taskSolved = true;
+                const gainedPoints = 100 * gameState.combo;
+                gameState.totalScore += gainedPoints;
+                gameState.chapterScore += gainedPoints;
+                if (!gameState.currentTaskHadMistake) {
+                    gameState.firstTryCorrectCount++;
+                    gameState.combo = Math.min(gameState.combo + 1, 5);
+                }
+                updateHUD();
+                SoundFX.playSuccess();
+                triggerOtterCelebrate();
+
+                els.scanEquation.innerHTML = `${task.expression} = <span class="text-emerald-700 font-extrabold">${task.correctAnswer}</span> <span class="text-base font-mono text-emerald-700">✓</span>`;
+                els.answerInput.disabled = true;
+                els.btnSubmit.disabled = true;
+                els.btnSubmit.classList.add('opacity-50', 'cursor-not-allowed');
+
+                els.feedbackBox.className = "mt-3 rounded-xl p-3 border bg-emerald-950/80 border-emerald-500/50 text-emerald-100 animate-pop";
+                els.feedbackTitle.innerHTML = `<span class="text-emerald-400 text-base">✓</span> <span>Richtig! (+${gainedPoints} Pkt.)</span>`;
+                els.feedbackExplanation.textContent = task.explanation;
+                els.feedbackBox.classList.remove('hidden');
+
+                els.btnNext.classList.remove('hidden');
+                els.hintFooter.classList.add('hidden');
+            } else {
+                gameState.currentTaskHadMistake = true;
+                gameState.combo = 1;
+                updateHUD();
+                SoundFX.playError();
+                triggerOtterOops();
+                els.answerInput.classList.remove('animate-shake');
+                void els.answerInput.offsetWidth;
+                els.answerInput.classList.add('animate-shake');
+
+                els.feedbackBox.className = "mt-3 rounded-xl p-3 border bg-red-950/80 border-red-500/50 text-red-100 animate-pop";
+                els.feedbackTitle.innerHTML = `<span class="text-red-400 text-base">✕</span> <span>Nicht ganz – nochmal versuchen!</span>`;
+                els.feedbackExplanation.textContent = `Überprüfe die Rechnung ${task.expression}.`;
+                els.feedbackBox.classList.remove('hidden');
+                els.answerInput.select();
+            }
+        }
+
+        function nextTask() {
+            const chapter = CHAPTERS[gameState.currentChapter];
+            if (gameState.currentTaskIndex + 1 < chapter.tasks.length) {
+                gameState.currentTaskIndex++;
+                loadTask();
+            } else {
+                finishChapter();
+            }
+        }
+
+        function finishChapter() {
+            const chNum = gameState.currentChapter;
+            const chapter = CHAPTERS[chNum];
+            gameState.completedChapters[chNum] = true;
+            const accuracy = Math.round((gameState.firstTryCorrectCount / chapter.tasks.length) * 100);
+            const grade = accuracy === 100 ? '1+' : (accuracy >= 80 ? '1' : (accuracy >= 60 ? '2' : '3'));
+
+            els.summaryBadge.textContent = `KAPITEL 0${chNum} ABGESCHLOSSEN • 100%`;
+            els.summaryTitle.textContent = chNum === 1 ? 'Rechenturm-Pausenhalle erfolgreich repariert!' : 'Rechenturm-Sternwarte & MINT-Labor kalibriert!';
+            els.summarySubtitle.textContent = 'Dotter der Otter jubelt am Rechenturm!';
+            els.summaryScore.textContent = gameState.chapterScore;
+            els.summaryAccuracy.textContent = `${accuracy}%`;
+            els.summaryGrade.textContent = grade;
+            if (els.btnNextChapter) {
+                if (chNum === 1) els.btnNextChapter.classList.remove('hidden');
+                else els.btnNextChapter.classList.add('hidden');
+            }
+
+            if (holoTerminalGroup) holoTerminalGroup.visible = false;
+            otter3D.targetPos = chNum === 2 ? { x: -1.5, z: -6.0 } : { x: 0, z: -4.2 };
+            triggerOtterCelebrate();
+            switchScreen('summary');
+        }
+
+        function toggleCoolPanel() { document.getElementById('cool-panel').classList.toggle('hidden'); }
+        function cycleCameraMode() {
+            currentCamModeIdx = (currentCamModeIdx + 1) % cameraModes.length;
+            document.getElementById('cam-mode-label').textContent = cameraModes[currentCamModeIdx];
+        }
+        function setVirtualMove(dir, active) { virtualMove[dir] = active; }
+
+        function setOtterSkin(skinName) {
+            otter3D.skin = skinName;
+            otterSkinParts.cyber.visible = (skinName === 'cyber');
+            otterSkinParts.astro.visible = (skinName === 'astro');
+            otterSkinParts.gold.crownGroup.visible = (skinName === 'gold');
+            otterSkinParts.gold.capeMesh.visible = (skinName === 'gold');
+            document.querySelectorAll('.skin-btn').forEach((btn) => {
+                const active = btn.id === `skin-${skinName}`;
+                btn.classList.toggle('bg-amber-500/30', active);
+                btn.classList.toggle('border-amber-400', active);
+                btn.classList.toggle('text-amber-200', active);
+                btn.classList.toggle('bg-slate-800/80', !active);
+                btn.classList.toggle('border-slate-700', !active);
+                btn.classList.toggle('text-slate-300', !active);
+            });
+        }
+
+        function setWorldTheme(themeName) {
+            if (themeName === 'day') {
+                scene.background = new THREE.Color(0x7dd3fc); scene.fog.color = new THREE.Color(0x7dd3fc);
+                neonPointLight.intensity = 0;
+                if (starField) starField.material.opacity = 0.0;
+            } else if (themeName === 'sunset') {
+                scene.background = new THREE.Color(0xfb923c); scene.fog.color = new THREE.Color(0xf97316);
+                neonPointLight.intensity = 0.35;
+                if (starField) starField.material.opacity = 0.45;
+            } else if (themeName === 'neon') {
+                scene.background = new THREE.Color(0x050914); scene.fog.color = new THREE.Color(0x050914);
+                neonPointLight.intensity = 1.8;
+                if (starField) starField.material.opacity = 0.95;
+            }
+            document.querySelectorAll('.theme-btn').forEach((btn) => {
+                const active = btn.id === `theme-${themeName}`;
+                btn.classList.toggle('bg-emerald-500/30', active);
+                btn.classList.toggle('border-emerald-400', active);
+                btn.classList.toggle('text-emerald-200', active);
+                btn.classList.toggle('bg-slate-800/80', !active);
+                btn.classList.toggle('border-slate-700', !active);
+                btn.classList.toggle('text-slate-300', !active);
+            });
+        }
+
+        const NAV_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
+
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Escape') {
+                closeAdminModal();
+                closeMinigame();
+                document.getElementById('cool-panel').classList.add('hidden');
+                return;
+            }
+
+            const isTyping = document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
+            const adminOpen = !document.getElementById('admin-modal').classList.contains('hidden');
+
+            if (isTyping || adminOpen) {
+                return;
+            }
+
+            keysPressed[e.code] = true;
+
+            if (NAV_KEYS.includes(e.code)) {
+                e.preventDefault();
+            }
+
+            if (e.code === 'Space' && !minigameActive && !e.repeat) {
+                triggerOtterJump(false);
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            keysPressed[e.code] = false;
+        });
+
+        window.addEventListener('blur', () => {
+            Object.keys(keysPressed).forEach((k) => { keysPressed[k] = false; });
+            virtualMove.left = virtualMove.right = virtualMove.forward = virtualMove.backward = false;
+        });
+
+        window.onload = () => {
+            initThreeWorld();
+            updateHUD();
+            showMenu();
+            requestAnimationFrame(animate3D);
+        };
+    </script>
+</body>
+</html>
