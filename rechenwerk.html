@@ -41,11 +41,81 @@
         }
     </script>
     <style>
-        body {
+        html, body {
             background-color: #09110e;
             color: #e2e8f0;
-            min-height: 100vh;
+            min-height: 100dvh;
             overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+        body {
+            padding-top: max(0.5rem, env(safe-area-inset-top));
+            padding-right: max(0.65rem, env(safe-area-inset-right));
+            padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+            padding-left: max(0.65rem, env(safe-area-inset-left));
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Roblox-iPad-Style Virtueller Thumbstick (links unten) */
+        .roblox-joystick {
+            position: relative;
+            width: 132px;
+            height: 132px;
+            border-radius: 9999px;
+            background: radial-gradient(circle at 50% 50%, rgba(15, 23, 42, 0.28) 0%, rgba(15, 23, 42, 0.56) 100%);
+            border: 2.5px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 0 18px rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .roblox-joystick.active {
+            border-color: rgba(52, 211, 153, 0.85);
+            box-shadow: 0 8px 28px rgba(16, 185, 129, 0.28), inset 0 0 22px rgba(52, 211, 153, 0.18);
+        }
+        .roblox-joystick-knob {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 56px;
+            height: 56px;
+            margin-top: -28px;
+            margin-left: -28px;
+            border-radius: 9999px;
+            background: radial-gradient(circle at 35% 32%, rgba(255, 255, 255, 0.96) 0%, rgba(226, 232, 240, 0.78) 65%, rgba(148, 163, 184, 0.65) 100%);
+            border: 2px solid rgba(255, 255, 255, 0.9);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+            pointer-events: none;
+            will-change: transform;
+            transition: transform 0.09s ease-out, background 0.15s ease;
+        }
+        .roblox-joystick.active .roblox-joystick-knob {
+            transition: none;
+            background: radial-gradient(circle at 35% 32%, #ffffff 0%, #a7f3d0 65%, #34d399 100%);
+        }
+        .roblox-jump-btn {
+            width: 82px;
+            height: 82px;
+            border-radius: 9999px;
+            background: radial-gradient(circle at 35% 30%, rgba(254, 240, 138, 0.95) 0%, rgba(250, 204, 21, 0.88) 70%, rgba(217, 119, 6, 0.92) 100%);
+            border: 3px solid rgba(255, 255, 255, 0.75);
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48), inset 0 2px 6px rgba(255, 255, 255, 0.55);
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+        }
+        .roblox-jump-btn:active, .roblox-jump-btn.pressed {
+            transform: scale(0.92);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5), inset 0 2px 8px rgba(255, 255, 255, 0.4);
         }
 
         .scan-paper {
@@ -129,14 +199,18 @@
             -moz-appearance: textfield;
         }
 
-        #three-container, #minigame-canvas {
-            touch-action: none;
+        #three-container, #minigame-canvas, button {
+            touch-action: manipulation;
             user-select: none;
             -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        #three-container, #minigame-canvas {
+            touch-action: none;
         }
     </style>
 </head>
-<body class="flex flex-col items-center justify-between p-2.5 sm:p-4 selection:bg-emerald-500 selection:text-slate-950">
+<body class="flex flex-col items-center justify-between selection:bg-emerald-500 selection:text-slate-950">
 
     <!-- Header / Status-Bar -->
     <header class="w-full max-w-7xl bg-board-panel/95 backdrop-blur border border-board-border rounded-2xl p-3 sm:px-4 sm:py-3 mb-3 shadow-xl flex flex-wrap items-center justify-between gap-2.5">
@@ -194,39 +268,41 @@
         <!-- ==========================================
              INTERAKTIVE 3D-BÜHNE: RECHENTURM (4 EBENEN + STERNWARTE)
              ========================================== -->
-        <section class="bg-board-panel border-2 border-board-border rounded-2xl p-2 sm:p-2.5 shadow-2xl relative overflow-hidden">
-            <div id="three-container" class="relative w-full h-[440px] sm:h-[520px] md:h-[580px] rounded-xl overflow-hidden border border-emerald-900/80 bg-slate-900 cursor-grab active:cursor-grabbing transition-[height] duration-300">
+        <section class="bg-board-panel border-2 border-board-border rounded-2xl p-1.5 sm:p-2 shadow-2xl relative overflow-hidden">
+            <div id="three-container" class="relative w-full h-[58dvh] min-h-[390px] sm:h-[62dvh] md:h-[64dvh] max-h-[720px] rounded-xl overflow-hidden border border-emerald-900/80 bg-slate-900 cursor-grab active:cursor-grabbing transition-[height] duration-300">
                 
-                <!-- Oben: Sprechblase, Standort & Kamera/Größe -->
-                <div class="absolute top-2.5 left-2.5 right-48 flex flex-wrap items-center gap-1.5 pointer-events-none z-10">
-                    <span class="px-2.5 py-1 rounded-lg bg-slate-950/85 backdrop-blur border border-yolk/50 text-yolk-light font-mono text-[11px] sm:text-xs font-bold shadow">
-                        🦦 Dotter der Otter
-                    </span>
-                    <span id="location-badge" class="px-2 py-1 rounded-lg bg-emerald-950/90 backdrop-blur border border-emerald-400/50 text-emerald-300 font-mono text-[11px] font-bold shadow">
-                        🌳 Rechenturm-Vorplatz
-                    </span>
-                    <span id="otter-speech" class="px-2.5 py-1 rounded-lg bg-white/95 text-slate-900 font-sans text-[11px] sm:text-xs font-semibold shadow-md max-w-xs sm:max-w-md">
-                        „Willkommen am Rechenturm! Erkunde alle 4 Ebenen bis hoch zur Sternwarte!“
-                    </span>
+                <!-- Oben links: Standort, Sprechblase & Ebenen-Wähler sauber gestapelt (nie überlappend auf iPad Hoch-/Querformat!) -->
+                <div class="absolute top-2.5 left-2.5 right-44 sm:right-48 flex flex-col items-start gap-1.5 pointer-events-none z-10">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="px-2.5 py-1 rounded-lg bg-slate-950/85 backdrop-blur border border-yolk/50 text-yolk-light font-mono text-[11px] sm:text-xs font-bold shadow">
+                            🦦 Dotter der Otter
+                        </span>
+                        <span id="location-badge" class="px-2 py-1 rounded-lg bg-emerald-950/90 backdrop-blur border border-emerald-400/50 text-emerald-300 font-mono text-[11px] font-bold shadow">
+                            🌳 Rechenturm-Vorplatz
+                        </span>
+                        <span id="otter-speech" class="hidden xl:inline-block px-2.5 py-1 rounded-lg bg-white/95 text-slate-900 font-sans text-[11px] sm:text-xs font-semibold shadow-md max-w-md">
+                            „Willkommen am Rechenturm! Erkunde alle 4 Ebenen bis hoch zur Sternwarte!“
+                        </span>
+                    </div>
+
+                    <!-- Ebenen-Wähler / Rechenturm-Stockwerks-Leiste -->
+                    <div class="flex items-center gap-1 bg-slate-950/82 backdrop-blur border border-slate-700/80 p-1 rounded-xl pointer-events-auto font-mono text-[11px] overflow-x-auto no-scrollbar max-w-[calc(100vw-2.5rem)] w-fit">
+                        <span class="px-1.5 text-slate-400 font-bold hidden sm:inline shrink-0">EBENE:</span>
+                        <button type="button" id="floor-btn-yard" onclick="warpToFloor('yard')" class="floor-nav-btn shrink-0 px-2.5 py-1.5 rounded-lg bg-emerald-500/30 border border-emerald-400 text-emerald-200 font-bold cursor-pointer transition">🌳 Hof</button>
+                        <button type="button" id="floor-btn-1" onclick="warpToFloor(1)" class="floor-nav-btn shrink-0 px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 hover:border-amber-400 font-bold cursor-pointer transition">E1 PZ & Bibi</button>
+                        <button type="button" id="floor-btn-2" onclick="warpToFloor(2)" class="floor-nav-btn shrink-0 px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 hover:border-purple-400 font-bold cursor-pointer transition">E2 Planetarium</button>
+                        <button type="button" id="floor-btn-3" onclick="warpToFloor(3)" class="floor-nav-btn shrink-0 px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 hover:border-sky-400 font-bold cursor-pointer transition">E3 Raum 327</button>
+                        <button type="button" id="floor-btn-4" onclick="warpToFloor(4)" class="floor-nav-btn shrink-0 px-2.5 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 hover:border-cyan-400 font-bold cursor-pointer transition">🔭 E4 Sternwarte</button>
+                    </div>
                 </div>
 
                 <div class="absolute top-2.5 right-2.5 flex items-center gap-1.5 pointer-events-auto z-20">
-                    <button type="button" onclick="cycleCameraMode()" class="px-2.5 py-1 rounded-lg bg-slate-950/90 hover:bg-slate-800 text-cyan-300 border border-cyan-500/40 font-mono text-[11px] font-bold shadow cursor-pointer transition">
+                    <button type="button" onclick="cycleCameraMode()" class="px-2.5 py-1.5 rounded-lg bg-slate-950/90 hover:bg-slate-800 text-cyan-300 border border-cyan-500/40 font-mono text-[11px] font-bold shadow cursor-pointer transition">
                         🎥 <span id="cam-mode-label">Verfolger</span>
                     </button>
-                    <button type="button" id="btn-stage-size" onclick="toggleStageSize()" title="3D-Fenster vergrößern / normal" class="px-2.5 py-1 rounded-lg bg-slate-950/90 hover:bg-slate-800 text-emerald-300 border border-emerald-500/40 font-mono text-[11px] font-bold shadow cursor-pointer transition">
+                    <button type="button" id="btn-stage-size" onclick="toggleStageSize()" title="3D-Fenster vergrößern / normal" class="px-2.5 py-1.5 rounded-lg bg-slate-950/90 hover:bg-slate-800 text-emerald-300 border border-emerald-500/40 font-mono text-[11px] font-bold shadow cursor-pointer transition">
                         ⛶ Größer
                     </button>
-                </div>
-
-                <!-- Ebenen-Wähler / Rechenturm-Stockwerks-Leiste (links unter der Kopfzeile) -->
-                <div class="absolute top-14 left-2.5 flex flex-wrap items-center gap-1 bg-slate-950/80 backdrop-blur border border-slate-700/80 p-1 rounded-xl pointer-events-auto z-10 font-mono text-[10px] sm:text-[11px]">
-                    <span class="px-1.5 text-slate-400 font-bold hidden sm:inline">EBENE:</span>
-                    <button type="button" id="floor-btn-yard" onclick="warpToFloor('yard')" class="floor-nav-btn px-2 py-1 rounded-lg bg-emerald-500/30 border border-emerald-400 text-emerald-200 font-bold cursor-pointer transition">🌳 Hof</button>
-                    <button type="button" id="floor-btn-1" onclick="warpToFloor(1)" class="floor-nav-btn px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 hover:border-amber-400 font-bold cursor-pointer transition">E1 PZ & Bibi</button>
-                    <button type="button" id="floor-btn-2" onclick="warpToFloor(2)" class="floor-nav-btn px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 hover:border-purple-400 font-bold cursor-pointer transition">E2 Planetarium</button>
-                    <button type="button" id="floor-btn-3" onclick="warpToFloor(3)" class="floor-nav-btn px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 hover:border-sky-400 font-bold cursor-pointer transition">E3 Raum 327</button>
-                    <button type="button" id="floor-btn-4" onclick="warpToFloor(4)" class="floor-nav-btn px-2 py-1 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 hover:border-cyan-400 font-bold cursor-pointer transition">🔭 E4 Sternwarte</button>
                 </div>
 
                 <!-- Coolness-Panel (Skins & Licht) -->
@@ -264,23 +340,28 @@
                     </div>
                 </div>
 
-                <!-- Unten links: Touch-Steuerkreuz & Tastatur-Hinweis -->
-                <div class="absolute bottom-2.5 left-2.5 flex items-center gap-2">
-                    <div class="flex items-center gap-1 bg-slate-950/80 backdrop-blur border border-slate-700/80 p-1 rounded-xl">
-                        <button type="button" onpointerdown="setVirtualMove('left', true)" onpointerup="setVirtualMove('left', false)" onpointerleave="setVirtualMove('left', false)" onpointercancel="setVirtualMove('left', false)" class="w-10 h-10 sm:w-9 sm:h-9 rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-emerald-500 active:text-slate-950 text-white font-bold text-sm flex items-center justify-center cursor-pointer select-none touch-none">◀</button>
-                        <button type="button" onpointerdown="setVirtualMove('forward', true)" onpointerup="setVirtualMove('forward', false)" onpointerleave="setVirtualMove('forward', false)" onpointercancel="setVirtualMove('forward', false)" class="w-10 h-10 sm:w-9 sm:h-9 rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-emerald-500 active:text-slate-950 text-white font-bold text-sm flex items-center justify-center cursor-pointer select-none touch-none">▲</button>
-                        <button type="button" onpointerdown="setVirtualMove('backward', true)" onpointerup="setVirtualMove('backward', false)" onpointerleave="setVirtualMove('backward', false)" onpointercancel="setVirtualMove('backward', false)" class="w-10 h-10 sm:w-9 sm:h-9 rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-emerald-500 active:text-slate-950 text-white font-bold text-sm flex items-center justify-center cursor-pointer select-none touch-none">▼</button>
-                        <button type="button" onpointerdown="setVirtualMove('right', true)" onpointerup="setVirtualMove('right', false)" onpointerleave="setVirtualMove('right', false)" onpointercancel="setVirtualMove('right', false)" class="w-10 h-10 sm:w-9 sm:h-9 rounded-lg bg-slate-800 hover:bg-slate-700 active:bg-emerald-500 active:text-slate-950 text-white font-bold text-sm flex items-center justify-center cursor-pointer select-none touch-none">▶</button>
+                <!-- Unten links: Roblox-iPad-Style 360°-Daumen-Joystick -->
+                <div class="absolute bottom-3.5 left-3.5 sm:bottom-5 sm:left-5 flex items-end gap-3 z-20 pointer-events-auto">
+                    <div id="roblox-joystick" class="roblox-joystick" aria-label="Virtueller Joystick zum Laufen">
+                        <!-- Dezente Richtungs-Pfeile wie in der Roblox iPad App -->
+                        <span class="absolute top-2 left-1/2 -translate-x-1/2 text-white/45 text-[11px] font-bold pointer-events-none">▲</span>
+                        <span class="absolute bottom-2 left-1/2 -translate-x-1/2 text-white/45 text-[11px] font-bold pointer-events-none">▼</span>
+                        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-white/45 text-[11px] font-bold pointer-events-none">◀</span>
+                        <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/45 text-[11px] font-bold pointer-events-none">▶</span>
+                        <div id="roblox-joystick-knob" class="roblox-joystick-knob"></div>
                     </div>
-                    <span class="hidden md:inline-block px-2.5 py-1.5 rounded-xl bg-slate-950/75 backdrop-blur border border-slate-700/70 text-slate-300 font-mono text-[10px] pointer-events-none">
-                        Pfeiltasten / WASD = Laufen • Maus ziehen = Kamera
+                    <span class="hidden lg:inline-block px-2.5 py-1.5 rounded-xl bg-slate-950/75 backdrop-blur border border-slate-700/70 text-slate-300 font-mono text-[10px] pointer-events-none mb-2">
+                        Stick / Pfeiltasten / WASD = Laufen • Rechts wischen = Kamera
                     </span>
                 </div>
 
-                <!-- Unten rechts: Sprung-Button -->
-                <button type="button" id="btn-otter-jump" onclick="triggerOtterJump(false)" class="btn-retro absolute bottom-2.5 right-2.5 px-3.5 py-2 rounded-xl bg-yolk hover:bg-yolk-light text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg border border-amber-600 flex items-center gap-1.5 cursor-pointer">
-                    <span>⬆️ Springen / Salto</span>
-                    <span class="hidden sm:inline text-[10px] font-mono bg-slate-950/15 px-1.5 py-0.5 rounded">[SPACE]</span>
+                <!-- Unten rechts: Roblox-Style runder Sprung-Button (sofortige Touch-Reaktion + Multi-Touch) -->
+                <button type="button" id="btn-otter-jump" aria-label="Springen oder Salto" class="roblox-jump-btn absolute bottom-4 right-4 sm:bottom-5 sm:right-5 text-slate-950 font-extrabold flex flex-col items-center justify-center cursor-pointer z-20">
+                    <svg class="w-8 h-8 -mb-0.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 19V5"/>
+                        <path d="M5 12l7-7 7 7"/>
+                    </svg>
+                    <span class="text-[10px] font-mono font-black tracking-wider uppercase pointer-events-none">Salto</span>
                 </button>
             </div>
         </section>
@@ -367,11 +448,11 @@
                 </div>
 
                 <p class="text-xs text-slate-300 mb-3">
-                    Spring mit <strong class="text-yolk">Leertaste</strong> über falsche Rechen-Zettel und sammle richtige Plus-/Mal-Sterne!
+                    Tippe auf das Spielfeld (oder drücke <strong class="text-yolk">Leertaste</strong>), um über falsche Rechen-Zettel zu springen und richtige Plus-/Mal-Sterne zu sammeln!
                 </p>
 
                 <div class="relative w-full h-64 sm:h-72 rounded-xl overflow-hidden border border-cyan-900 bg-slate-900 mb-3">
-                    <canvas id="minigame-canvas" width="600" height="280" class="w-full h-full object-cover"></canvas>
+                    <canvas id="minigame-canvas" width="600" height="280" onpointerdown="triggerMinigameJump(event)" class="w-full h-full object-cover cursor-pointer"></canvas>
                     <div id="mg-overlay" class="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/80 backdrop-blur-xs">
                         <h3 class="text-lg font-extrabold text-white mb-2">Otter Math Dash</h3>
                         <p class="text-xs text-slate-300 mb-4">Weiche roten Fehlern aus, schnapp dir goldene Rechnungen!</p>
@@ -381,10 +462,10 @@
                     </div>
                 </div>
 
-                <div class="flex items-center justify-between font-mono text-xs">
+                <div class="flex items-center justify-between gap-2 font-mono text-xs">
                     <span class="text-slate-400">Punkte: <strong id="mg-score" class="text-emerald-400">0</strong></span>
-                    <span class="text-slate-400">Drücke <strong class="text-yolk">[LEERTASTE]</strong> zum Springen</span>
-                    <button type="button" onclick="closeMinigame()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">Schließen</button>
+                    <button type="button" onpointerdown="triggerMinigameJump(event)" class="px-4 py-2 rounded-xl bg-yolk hover:bg-yolk-light text-slate-950 font-extrabold cursor-pointer shadow">⬆️ Springen</button>
+                    <button type="button" onclick="closeMinigame()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer">Schließen</button>
                 </div>
             </div>
         </div>
@@ -811,6 +892,8 @@
 
         const keysPressed = {};
         const virtualMove = { left: false, right: false, forward: false, backward: false };
+        const joystickInput = { x: 0, y: 0, active: false, pointerId: null };
+        let camPointerId = null;
 
         // Admin-State (sowohl über Button als auch über 2 Doppelsprünge am Eingang erreichbar)
         const adminTrigger = {
@@ -1066,16 +1149,18 @@
 
             renderer.domElement.style.touchAction = 'none';
             renderer.domElement.addEventListener('pointerdown', (e) => {
+                if (e.pointerId === joystickInput.pointerId) return;
                 if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
                     document.activeElement.blur();
                 }
                 isDraggingCam = true;
+                camPointerId = e.pointerId;
                 prevMouse.x = e.clientX;
                 prevMouse.y = e.clientY;
             });
 
             window.addEventListener('pointermove', (e) => {
-                if (!isDraggingCam) return;
+                if (!isDraggingCam || e.pointerId !== camPointerId) return;
                 const dx = e.clientX - prevMouse.x;
                 const dy = e.clientY - prevMouse.y;
                 prevMouse.x = e.clientX;
@@ -1084,11 +1169,20 @@
                 camPitch = Math.max(0.12, Math.min(0.85, camPitch + dy * 0.005));
             });
 
-            window.addEventListener('pointerup', () => { isDraggingCam = false; });
-            window.addEventListener('pointercancel', () => {
-                isDraggingCam = false;
-                virtualMove.left = virtualMove.right = virtualMove.forward = virtualMove.backward = false;
+            window.addEventListener('pointerup', (e) => {
+                if (e.pointerId === camPointerId) {
+                    isDraggingCam = false;
+                    camPointerId = null;
+                }
             });
+            window.addEventListener('pointercancel', (e) => {
+                if (e.pointerId === camPointerId) {
+                    isDraggingCam = false;
+                    camPointerId = null;
+                }
+            });
+
+            initRobloxTouchControls();
             window.addEventListener('resize', onWindowResize);
         }
 
@@ -2511,13 +2605,15 @@
         function toggleStageSize() {
             isStageExpanded = !isStageExpanded;
             const btn = document.getElementById('btn-stage-size');
+            const normalClasses = ['h-[58dvh]', 'min-h-[390px]', 'sm:h-[62dvh]', 'md:h-[64dvh]', 'max-h-[720px]'];
+            const expandedClasses = ['h-[82dvh]', 'min-h-[500px]'];
             if (isStageExpanded) {
-                container.classList.remove('h-[440px]', 'sm:h-[520px]', 'md:h-[580px]');
-                container.classList.add('h-[78vh]', 'min-h-[540px]');
+                container.classList.remove(...normalClasses);
+                container.classList.add(...expandedClasses);
                 if (btn) btn.textContent = '⛶ Normal';
             } else {
-                container.classList.remove('h-[78vh]', 'min-h-[540px]');
-                container.classList.add('h-[440px]', 'sm:h-[520px]', 'md:h-[580px]');
+                container.classList.remove(...expandedClasses);
+                container.classList.add(...normalClasses);
                 if (btn) btn.textContent = '⛶ Größer';
             }
             setTimeout(onWindowResize, 60);
@@ -2597,7 +2693,7 @@
                 rightSlidingDoor.position.x = 1.08 + doorOpenAmount * 1.95;
             }
 
-            // Pfeiltasten, WASD & Touch-Steuerung
+            // Pfeiltasten, WASD & Roblox-iPad-Thumbstick (360° analog!)
             let inX = 0, inZ = 0;
             const isTyping = document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
             const modalOpen = !document.getElementById('admin-modal').classList.contains('hidden') || minigameActive;
@@ -2611,26 +2707,31 @@
             if (virtualMove.right) inX += 1;
             if (virtualMove.forward) inZ -= 1;
             if (virtualMove.backward) inZ += 1;
+            if (!modalOpen && (joystickInput.x !== 0 || joystickInput.y !== 0)) {
+                inX += joystickInput.x;
+                inZ += joystickInput.y;
+            }
 
             const oldX = otter3D.x;
             const oldZ = otter3D.z;
             let nextX = oldX;
             let nextZ = oldZ;
 
-            if (inX !== 0 || inZ !== 0) {
+            const rawMag = Math.hypot(inX, inZ);
+            if (rawMag > 0.05) {
                 otter3D.targetPos = null;
-                const len = Math.hypot(inX, inZ);
-                inX /= len;
-                inZ /= len;
+                const speedScale = Math.min(1, rawMag);
+                const nx = inX / rawMag;
+                const nz = inZ / rawMag;
                 const sinY = Math.sin(camYaw);
                 const cosY = Math.cos(camYaw);
-                const moveX = inX * cosY + inZ * sinY;
-                const moveZ = -inX * sinY + inZ * cosY;
+                const moveX = nx * cosY + nz * sinY;
+                const moveZ = -nx * sinY + nz * cosY;
 
-                nextX = oldX + moveX * otter3D.moveSpeed * dt;
-                nextZ = oldZ + moveZ * otter3D.moveSpeed * dt;
+                nextX = oldX + moveX * otter3D.moveSpeed * speedScale * dt;
+                nextZ = oldZ + moveZ * otter3D.moveSpeed * speedScale * dt;
                 otter3D.facingAngle = Math.atan2(moveX, moveZ);
-                otter3D.walkPhase += dt * 15;
+                otter3D.walkPhase += dt * (10 + 7 * speedScale);
                 if (otter3D.isGrounded && otter3D.state !== 'celebrate') otter3D.state = 'run';
             } else if (otter3D.targetPos) {
                 let destX = otter3D.targetPos.x;
@@ -2951,6 +3052,16 @@
             mgFrame = 0;
             mgOtter = { y: 220, vy: 0, grounded: true };
             requestAnimationFrame(updateMinigame);
+        }
+
+        function triggerMinigameJump(e) {
+            if (e) e.preventDefault();
+            if (!minigameActive) return;
+            if (mgOtter.grounded) {
+                mgOtter.vy = -10.5;
+                mgOtter.grounded = false;
+                SoundFX.playJump(false);
+            }
         }
 
         function updateMinigame() {
@@ -3274,6 +3385,96 @@
         }
         function setVirtualMove(dir, active) { virtualMove[dir] = active; }
 
+        function resetRobloxJoystick() {
+            joystickInput.x = 0;
+            joystickInput.y = 0;
+            joystickInput.active = false;
+            joystickInput.pointerId = null;
+            const joyEl = document.getElementById('roblox-joystick');
+            const knobEl = document.getElementById('roblox-joystick-knob');
+            if (joyEl) joyEl.classList.remove('active');
+            if (knobEl) knobEl.style.transform = 'translate3d(0px, 0px, 0)';
+        }
+
+        function initRobloxTouchControls() {
+            const joyEl = document.getElementById('roblox-joystick');
+            const knobEl = document.getElementById('roblox-joystick-knob');
+            const jumpBtn = document.getElementById('btn-otter-jump');
+            const maxRadius = 42;
+            const deadzone = 0.12;
+
+            if (joyEl && knobEl) {
+                const updateStick = (clientX, clientY) => {
+                    const rect = joyEl.getBoundingClientRect();
+                    const cx = rect.left + rect.width * 0.5;
+                    const cy = rect.top + rect.height * 0.5;
+                    let dx = clientX - cx;
+                    let dy = clientY - cy;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > maxRadius) {
+                        dx = (dx / dist) * maxRadius;
+                        dy = (dy / dist) * maxRadius;
+                    }
+                    knobEl.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+
+                    const norm = Math.min(1, dist / maxRadius);
+                    if (norm < deadzone) {
+                        joystickInput.x = 0;
+                        joystickInput.y = 0;
+                    } else {
+                        const scaled = (norm - deadzone) / (1 - deadzone);
+                        joystickInput.x = (dx / (dist || 1)) * scaled;
+                        joystickInput.y = (dy / (dist || 1)) * scaled;
+                    }
+                };
+
+                joyEl.addEventListener('pointerdown', (e) => {
+                    if (joystickInput.pointerId !== null) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+                        document.activeElement.blur();
+                    }
+                    joystickInput.pointerId = e.pointerId;
+                    joystickInput.active = true;
+                    joyEl.classList.add('active');
+                    try { joyEl.setPointerCapture(e.pointerId); } catch (_) {}
+                    updateStick(e.clientX, e.clientY);
+                });
+
+                joyEl.addEventListener('pointermove', (e) => {
+                    if (e.pointerId !== joystickInput.pointerId) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    updateStick(e.clientX, e.clientY);
+                });
+
+                const releaseStick = (e) => {
+                    if (e.pointerId !== joystickInput.pointerId) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    try { joyEl.releasePointerCapture(e.pointerId); } catch (_) {}
+                    resetRobloxJoystick();
+                };
+                joyEl.addEventListener('pointerup', releaseStick);
+                joyEl.addEventListener('pointercancel', releaseStick);
+                joyEl.addEventListener('lostpointercapture', resetRobloxJoystick);
+            }
+
+            if (jumpBtn) {
+                jumpBtn.addEventListener('pointerdown', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    jumpBtn.classList.add('pressed');
+                    triggerOtterJump(false);
+                });
+                const clearPress = () => jumpBtn.classList.remove('pressed');
+                jumpBtn.addEventListener('pointerup', clearPress);
+                jumpBtn.addEventListener('pointercancel', clearPress);
+                jumpBtn.addEventListener('pointerleave', clearPress);
+            }
+        }
+
         function setOtterSkin(skinName) {
             otter3D.skin = skinName;
             otterSkinParts.cyber.visible = (skinName === 'cyber');
@@ -3351,6 +3552,7 @@
         window.addEventListener('blur', () => {
             Object.keys(keysPressed).forEach((k) => { keysPressed[k] = false; });
             virtualMove.left = virtualMove.right = virtualMove.forward = virtualMove.backward = false;
+            resetRobloxJoystick();
         });
 
         window.onload = () => {
