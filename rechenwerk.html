@@ -13,8 +13,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Three.js r128 per CDN -->
+    <!-- Three.js r128 per CDN + GLTFLoader + eingebettetes Blender-Modell für Dotter -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="./dotter-glb.js"></script>
+    <script src="./schwebebahn-glb.js"></script>
+    <script src="./busbahnhof-glb.js"></script>
+    <script src="./cfg-schule-glb.js"></script>
+    <script src="./schwebebahn-station-glb.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -117,6 +123,54 @@
             transform: scale(0.92);
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5), inset 0 2px 8px rgba(255, 255, 255, 0.4);
         }
+
+        /* Glaspillen-Knöpfe (Glassmorphism Pills) für alle UI-Buttons */
+        button:not(#chess-board button):not(.roblox-jump-btn):not(.memory-card-btn) {
+            border-radius: 9999px !important;
+            backdrop-filter: blur(12px) saturate(165%);
+            -webkit-backdrop-filter: blur(12px) saturate(165%);
+            background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.08) 48%, rgba(255, 255, 255, 0.01) 52%, rgba(0, 0, 0, 0.12) 100%) !important;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.52), inset 0 -1px 2px rgba(0, 0, 0, 0.22);
+            border-width: 1px;
+            transition: transform 0.14s ease, box-shadow 0.16s ease, filter 0.16s ease;
+        }
+        button:not(#chess-board button):not(.roblox-jump-btn):not(.memory-card-btn):hover:not(:disabled) {
+            transform: translateY(-1px);
+            filter: brightness(1.08);
+            box-shadow: 0 7px 22px rgba(0, 0, 0, 0.34), inset 0 1px 1.5px rgba(255, 255, 255, 0.65), inset 0 -1px 2px rgba(0, 0, 0, 0.18);
+        }
+        button:not(#chess-board button):not(.roblox-jump-btn):not(.memory-card-btn):active:not(:disabled) {
+            transform: scale(0.96);
+        }
+        .memory-card-btn {
+            border-radius: 1rem !important;
+            backdrop-filter: blur(10px) saturate(150%);
+            -webkit-backdrop-filter: blur(10px) saturate(150%);
+            background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.12) 100%);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3), inset 0 1px 1px rgba(255, 255, 255, 0.42);
+        }
+
+        /* Gojo Fluchtechnik FX-Animationen auf dem Schachbrett */
+        @keyframes gojoPulseBlue {
+            0%, 100% { box-shadow: inset 0 0 18px 6px rgba(56, 189, 248, 0.95), 0 0 16px rgba(14, 165, 233, 0.85); }
+            50% { box-shadow: inset 0 0 28px 10px rgba(224, 242, 254, 1), 0 0 28px rgba(56, 189, 248, 1); }
+        }
+        @keyframes gojoPulseRed {
+            0%, 100% { box-shadow: inset 0 0 18px 6px rgba(244, 63, 94, 0.95), 0 0 16px rgba(225, 29, 72, 0.85); }
+            50% { box-shadow: inset 0 0 30px 12px rgba(254, 205, 211, 1), 0 0 30px rgba(244, 63, 94, 1); }
+        }
+        @keyframes gojoPulsePurple {
+            0%, 100% { box-shadow: inset 0 0 22px 8px rgba(192, 132, 252, 0.98), 0 0 22px rgba(147, 51, 234, 0.95); }
+            50% { box-shadow: inset 0 0 34px 14px rgba(250, 245, 255, 1), 0 0 36px rgba(168, 85, 247, 1); }
+        }
+        @keyframes gojoInfinityFlash {
+            0%, 100% { box-shadow: inset 0 0 16px 5px rgba(34, 211, 238, 0.95), 0 0 16px rgba(103, 232, 249, 0.9); }
+            50% { box-shadow: inset 0 0 26px 9px rgba(255, 255, 255, 1), 0 0 24px rgba(34, 211, 238, 1); }
+        }
+        .fx-gojo-blue { animation: gojoPulseBlue 0.45s ease-in-out infinite; background-color: rgba(14, 165, 233, 0.72) !important; }
+        .fx-gojo-red { animation: gojoPulseRed 0.4s ease-in-out infinite; background-color: rgba(225, 29, 72, 0.75) !important; }
+        .fx-gojo-purple { animation: gojoPulsePurple 0.35s ease-in-out infinite; background-color: rgba(147, 51, 234, 0.85) !important; }
+        .fx-gojo-infinity { animation: gojoInfinityFlash 0.4s ease-in-out infinite; background-color: rgba(6, 182, 212, 0.65) !important; }
 
         .scan-paper {
             background-color: #f6f3e8;
@@ -247,6 +301,9 @@
             <button id="btn-cool-toggle" onclick="toggleCoolPanel()" title="Cool-Macher: Skins & Licht" class="bg-purple-600/30 hover:bg-purple-500/40 text-purple-200 border border-purple-400/50 px-2.5 py-1.5 rounded-xl text-xs font-sans font-bold transition cursor-pointer flex items-center gap-1">
                 <span>✨ Cool-Style</span>
             </button>
+            <button id="btn-bus-toggle" onclick="openBusModal()" title="Mit dem WSW Bus 630 → 646 zum Forsthaus fahren" class="bg-sky-600/30 hover:bg-sky-500/40 text-sky-200 border border-sky-400/50 px-2.5 py-1.5 rounded-xl text-xs font-sans font-bold transition cursor-pointer flex items-center gap-1">
+                <span>🚌 Bus 630→646</span>
+            </button>
             <button id="btn-minigame-toggle" onclick="openMinigame()" title="Otter Math Dash Minispiel" class="bg-cyan-600/30 hover:bg-cyan-500/40 text-cyan-200 border border-cyan-400/50 px-2.5 py-1.5 rounded-xl text-xs font-sans font-bold transition cursor-pointer flex items-center gap-1">
                 <span>🎮 Dash-Minispiel</span>
             </button>
@@ -321,7 +378,7 @@
                 </div>
 
                 <!-- Coolness-Panel (Skins & Licht) -->
-                <div id="cool-panel" class="hidden absolute top-12 right-2.5 w-72 sm:w-80 bg-slate-950/92 backdrop-blur-md border border-purple-400/50 rounded-xl p-3 shadow-2xl z-20 animate-pop">
+                <div id="cool-panel" class="hidden absolute top-12 right-2.5 w-72 sm:w-80 bg-slate-950/95 backdrop-blur-md border border-purple-400/50 rounded-xl p-3 shadow-2xl z-20 animate-pop">
                     <div class="flex items-center justify-between mb-2 border-b border-slate-800 pb-1.5">
                         <span class="text-xs font-mono font-bold text-purple-300 uppercase">✨ Rechenturm Coolness-Customizer</span>
                         <button type="button" onclick="toggleCoolPanel()" class="text-slate-400 hover:text-white text-xs font-bold px-1.5 cursor-pointer">✕</button>
@@ -361,7 +418,7 @@
                 </div>
 
                 <!-- Portal-Aktivierung (erscheint beim Betreten einer Kapitel-Startzone im Rechenturm) -->
-                <div id="portal-prompt" class="hidden absolute bottom-14 left-1/2 -translate-x-1/2 px-4 py-2 rounded-xl bg-slate-950/92 backdrop-blur border-2 border-emerald-400/80 shadow-2xl pointer-events-none min-w-[240px] text-center z-10">
+                <div id="portal-prompt" class="hidden absolute bottom-14 left-1/2 -translate-x-1/2 px-4 py-2 rounded-xl bg-slate-950/95 backdrop-blur border-2 border-emerald-400/80 shadow-2xl pointer-events-none min-w-[240px] text-center z-10">
                     <div id="portal-prompt-text" class="text-xs font-mono font-bold text-emerald-300 mb-1">▶ Starte Kapitel 1...</div>
                     <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
                         <div id="portal-prompt-bar" class="h-full bg-emerald-400 rounded-full" style="width: 0%"></div>
@@ -780,24 +837,27 @@
         <!-- ==========================================
              ZOMBIE-ABWEHR MINISPIEL (Wuppertal bei Nacht)
              ========================================== -->
-        <div id="zombie-modal" class="hidden fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+        <div id="zombie-modal" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
             <div class="bg-[#081018] border-2 border-lime-400/80 rounded-2xl p-3 sm:p-4 max-w-4xl w-full max-h-[94dvh] overflow-y-auto shadow-2xl animate-pop">
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-2 border-b border-lime-500/30 pb-2">
                     <div>
                         <span class="text-xs sm:text-sm font-mono font-bold text-lime-300">
                             🧟 WUPPERTAL ZOMBIE-ABWEHR • DOTTER VS. RECHEN-ZOMBIES
                         </span>
-                        <p class="text-[11px] text-slate-400">Beschütze die Wuppertaler Schwebebahn-Brücke!</p>
+                        <p class="text-[11px] text-slate-400">Staple Effekte, weiche plötzlichen Bossen aus &amp; halte sie auf!</p>
                     </div>
                     <button type="button" onclick="closeZombieMinigame()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer">✕ Schließen</button>
                 </div>
 
-                <div class="grid grid-cols-5 gap-1.5 mb-2 font-mono text-[10px] sm:text-xs text-center">
+                <div class="grid grid-cols-5 gap-1.5 mb-1.5 font-mono text-[10px] sm:text-xs text-center">
                     <div class="bg-slate-900 border border-slate-700 rounded-lg py-1">Welle: <strong id="zb-wave" class="text-cyan-300">1</strong></div>
                     <div class="bg-slate-900 border border-slate-700 rounded-lg py-1">Leben: <strong id="zb-hp" class="text-rose-400">5/5</strong></div>
                     <div class="bg-slate-900 border border-slate-700 rounded-lg py-1">Besiegt: <strong id="zb-kills" class="text-lime-300">0</strong></div>
                     <div class="bg-slate-900 border border-slate-700 rounded-lg py-1">Punkte: <strong id="zb-score" class="text-yolk">0</strong></div>
                     <div class="bg-slate-900 border border-slate-700 rounded-lg py-1">Nova: <strong id="zb-nova-pct" class="text-purple-300">0%</strong></div>
+                </div>
+                <div id="zb-effects-bar" class="flex flex-wrap items-center gap-1.5 min-h-[26px] mb-2 px-2 py-1 rounded-lg bg-slate-900/90 border border-slate-700/80 font-mono text-[10px] sm:text-[11px]">
+                    <span class="text-slate-500">Keine aktiven Effekte — sammle leuchtende Orbs zum Stapeln!</span>
                 </div>
 
                 <div class="relative w-full rounded-xl overflow-hidden border border-lime-500/40 bg-slate-950 mb-2">
@@ -899,7 +959,7 @@
         <!-- ==========================================
              INTERAKTIVES CFG-PLANETARIUM MODAL
              ========================================== -->
-        <div id="planetarium-modal" class="hidden fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+        <div id="planetarium-modal" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
             <div class="bg-[#070b18] border-2 border-indigo-400/70 rounded-2xl p-3 sm:p-5 max-w-5xl w-full max-h-[92dvh] overflow-y-auto shadow-2xl animate-pop">
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-3 border-b border-indigo-500/30 pb-2.5">
                     <div>
@@ -1194,7 +1254,10 @@
         let planetariumDomeBeacon = null;
         let secretWallMesh = null;
         let schwebebahnTrain = null;
+        let schwebebahnStationGroup = null;
         let wswBusGroup = null;
+        let busShelterGroup = null;
+        let cfgOuterStrips = [];
         let wupperWaterTex = null;
         let cityLampLights = [];
         let cityLampBulbs = [];
@@ -1255,6 +1318,10 @@
             visualYaw: 0,
             blinkTimer: 2.4,
             stepDustTimer: 0,
+            legBaseZ: 0.08,
+            earBaseYL: 0.26,
+            earBaseYR: 0.26,
+            blenderLoaded: false,
             walkPhase: 0,
             tailPhase: 0,
             flipAngle: 0,
@@ -1636,6 +1703,7 @@
             buildOtter3D();
             buildHoloTerminal();
             buildChapterStartZones();
+            loadBlenderWorldAssets();
 
             renderer.domElement.style.touchAction = 'none';
             renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -1998,6 +2066,7 @@
             }
             // Wartehäuschen
             const shelterGroup = new THREE.Group();
+            busShelterGroup = shelterGroup;
             shelterGroup.position.set(-3.2, 0, 12.9);
             const shRoof = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.22, 2.0), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.4 }));
             shRoof.position.y = 2.65;
@@ -2012,9 +2081,10 @@
             }
             const busSign = new THREE.Mesh(
                 new THREE.BoxGeometry(5.6, 0.9, 0.14),
-                new THREE.MeshBasicMaterial({ map: createBadgeTexture('🚌 SCHULZENTRUM SÜD', 'Busbahnhof • WSW Linien', '#064e3b', '#facc15', '#fef08a') })
+                new THREE.MeshBasicMaterial({ map: createBadgeTexture('🚌 SCHULZENTRUM SÜD', 'Busbahnhof • WSW Linien 630 / 646', '#064e3b', '#facc15', '#fef08a') })
             );
             busSign.position.set(0, 3.18, 0.95);
+            busSign.userData.keepOnGlb = true;
             shelterGroup.add(busSign);
             buildingGroup.add(shelterGroup);
 
@@ -2043,10 +2113,11 @@
             }
             const busDest = new THREE.Mesh(
                 new THREE.BoxGeometry(0.12, 0.42, 1.8),
-                new THREE.MeshBasicMaterial({ map: createBadgeTexture('625 • CFG SÜD', '', '#09090b', '#facc15', '#facc15') })
+                new THREE.MeshBasicMaterial({ map: createBadgeTexture('630 • LICHTSCHEID', '', '#09090b', '#facc15', '#facc15') })
             );
             busDest.position.set(-4.84, 2.52, 0);
             busDest.rotation.y = -Math.PI / 2;
+            busDest.userData.keepOnGlb = true;
             busGroup.add(busDest);
             buildingGroup.add(busGroup);
 
@@ -2274,6 +2345,7 @@
                 const bStrip = new THREE.Mesh(new THREE.BoxGeometry(24.4, 0.45, 0.32), mat);
                 bStrip.position.set(0, yBand, -13.62);
                 buildingGroup.add(bStrip);
+                cfgOuterStrips.push(lStrip, rStrip, bStrip);
             };
             addPerimeterBand(FLOOR_H - 0.14, frontYellow);
             addPerimeterBand(FLOOR_H * 2 - 0.14, cfgOrange);
@@ -2311,6 +2383,7 @@
             lHandle.position.set(0.85, -0.05, 0);
             leftSlidingDoor.add(lGlass, lHandle);
             leftSlidingDoor.position.set(-1.08, 1.54, -1.75);
+            leftSlidingDoor.userData.keepOnGlb = true;
             frontFacadeGroup.add(leftSlidingDoor);
 
             rightSlidingDoor = new THREE.Group();
@@ -2319,6 +2392,7 @@
             rHandle.position.set(-0.85, -0.05, 0);
             rightSlidingDoor.add(rGlass, rHandle);
             rightSlidingDoor.position.set(1.08, 1.54, -1.75);
+            rightSlidingDoor.userData.keepOnGlb = true;
             frontFacadeGroup.add(rightSlidingDoor);
 
             const canopy = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.38, 2.5), frontYellow);
@@ -2331,6 +2405,7 @@
                 new THREE.MeshStandardMaterial({ map: createCFGSignTexture(), roughness: 0.35 })
             );
             signBoard.position.set(0, 5.25, -1.35);
+            signBoard.userData.keepOnGlb = true;
             frontFacadeGroup.add(signBoard);
 
             // Eingangsmatte draußen & Ausgangsschild innen
@@ -2348,6 +2423,7 @@
             );
             exitSign.position.set(0, 3.55, -2.02);
             exitSign.rotation.y = Math.PI;
+            exitSign.userData.keepOnGlb = true;
             frontFacadeGroup.add(exitSign);
 
             // =========================================================================
@@ -3198,17 +3274,21 @@
                 cGroup.add(beam);
             }
 
-            // Schwebebahn-Station „Elberfeld / Döppersberg“
+            // Schwebebahn-Station „Elberfeld / Döppersberg“ (wird durch Blender-GLB ersetzt!)
+            schwebebahnStationGroup = new THREE.Group();
+            schwebebahnStationGroup.position.set(-12.0, 0, -46.5);
             const stRoof = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.28, 5.2), new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 }));
-            stRoof.position.set(-12.0, 7.45, -46.5); cGroup.add(stRoof);
+            stRoof.position.set(0, 7.45, 0); schwebebahnStationGroup.add(stRoof);
             const stPlat = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.35, 1.8), darkSteelMat);
-            stPlat.position.set(-12.0, 4.1, -44.2); cGroup.add(stPlat);
+            stPlat.position.set(0, 4.1, 2.3); schwebebahnStationGroup.add(stPlat);
             const stSign = new THREE.Mesh(
                 new THREE.BoxGeometry(5.6, 0.85, 0.14),
                 new THREE.MeshBasicMaterial({ map: createBadgeTexture('🚝 SCHWEBEBAHN', 'Station Elberfeld • Wuppertal', '#0c4a6e', '#38bdf8', '#e0f2fe') })
             );
-            stSign.position.set(-12.0, 8.0, -43.9);
-            cGroup.add(stSign);
+            stSign.position.set(0, 8.0, 2.6);
+            stSign.userData.keepOnGlb = true;
+            schwebebahnStationGroup.add(stSign);
+            cGroup.add(schwebebahnStationGroup);
 
             // Animierter Wuppertaler Schwebebahn-Zug (hängt am Pivot oben bei y = 6.55!)
             schwebebahnTrain = new THREE.Group();
@@ -3440,6 +3520,300 @@
             cape.position.set(0, 0.85, -0.46); cape.rotation.x = 0.24; cape.visible = false;
             otterBodyPivot.add(cape);
             otterSkinParts.gold = { crownGroup: goldGroup, capeMesh: cape };
+
+            // Hochwertiges Blender-Modell von Dotter laden (ersetzt Platzhalter nahtlos!)
+            loadBlenderDotter();
+        }
+
+        function createGoldReflectionCubeMap() {
+            const faces = [];
+            const makeFace = (topCol, midCol, botCol, sunSpot) => {
+                const c = document.createElement('canvas');
+                c.width = 64; c.height = 64;
+                const ctx = c.getContext('2d');
+                const g = ctx.createLinearGradient(0, 0, 0, 64);
+                g.addColorStop(0.0, topCol);
+                g.addColorStop(0.45, midCol);
+                g.addColorStop(0.55, '#fffbeb');
+                g.addColorStop(1.0, botCol);
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, 64, 64);
+                if (sunSpot) {
+                    const rg = ctx.createRadialGradient(sunSpot.x, sunSpot.y, 1, sunSpot.x, sunSpot.y, 20);
+                    rg.addColorStop(0, '#ffffff');
+                    rg.addColorStop(0.35, 'rgba(254, 240, 138, 0.9)');
+                    rg.addColorStop(1, 'rgba(254, 240, 138, 0)');
+                    ctx.fillStyle = rg;
+                    ctx.fillRect(0, 0, 64, 64);
+                }
+                return c;
+            };
+            faces.push(makeFace('#60a5fa', '#e0f2fe', '#78350f', { x: 42, y: 18 }));
+            faces.push(makeFace('#3b82f6', '#dbeafe', '#451a03', { x: 18, y: 24 }));
+            faces.push(makeFace('#ffffff', '#fef9c3', '#93c5fd', { x: 32, y: 32 }));
+            faces.push(makeFace('#92400e', '#78350f', '#1c1917', null));
+            faces.push(makeFace('#38bdf8', '#fef3c7', '#78350f', { x: 30, y: 16 }));
+            faces.push(makeFace('#818cf8', '#fde68a', '#451a03', { x: 34, y: 20 }));
+            const cube = new THREE.CubeTexture(faces);
+            cube.needsUpdate = true;
+            return cube;
+        }
+
+        function loadBlenderDotter() {
+            if (typeof THREE.GLTFLoader !== 'function') return;
+            const loader = new THREE.GLTFLoader();
+            const goldEnvMap = createGoldReflectionCubeMap();
+
+            const onLoaded = (gltf) => {
+                const root = gltf.scene;
+                root.traverse((obj) => {
+                    if (obj.isMesh) {
+                        obj.castShadow = true;
+                        obj.receiveShadow = true;
+                        if (obj.material) {
+                            obj.material.needsUpdate = true;
+                        }
+                    }
+                });
+
+                const bHead = root.getObjectByName('OtterHead');
+                const bTail = root.getObjectByName('OtterTail');
+                const bArmL = root.getObjectByName('OtterArmL');
+                const bArmR = root.getObjectByName('OtterArmR');
+                const bLegL = root.getObjectByName('OtterLegL');
+                const bLegR = root.getObjectByName('OtterLegR');
+                const bEyeL = root.getObjectByName('OtterEyeL');
+                const bEyeR = root.getObjectByName('OtterEyeR');
+                const bEarL = root.getObjectByName('OtterEarL');
+                const bEarR = root.getObjectByName('OtterEarR');
+                const bGoldCape = root.getObjectByName('OtterGoldCape');
+                const bGoldCrown = root.getObjectByName('OtterGoldCrown');
+
+                const cyber = otterSkinParts.cyber;
+                const astro = otterSkinParts.astro;
+                const crown = otterSkinParts.gold && otterSkinParts.gold.crownGroup;
+                const cape = otterSkinParts.gold && otterSkinParts.gold.capeMesh;
+
+                while (otterBodyPivot.children.length > 0) {
+                    otterBodyPivot.remove(otterBodyPivot.children[0]);
+                }
+
+                otterBodyPivot.add(root);
+
+                const applyGoldEnv = (grp) => {
+                    if (!grp) return;
+                    grp.traverse((obj) => {
+                        if (obj.isMesh && obj.material) {
+                            obj.material.envMap = goldEnvMap;
+                            obj.material.envMapIntensity = 1.9;
+                            obj.material.needsUpdate = true;
+                        }
+                    });
+                };
+                if (bGoldCape) {
+                    applyGoldEnv(bGoldCape);
+                } else if (cape) {
+                    cape.position.set(0, 0.88, -0.52);
+                    otterBodyPivot.add(cape);
+                }
+                if (bGoldCrown) {
+                    applyGoldEnv(bGoldCrown);
+                }
+
+                otterSkinParts.gold = {
+                    crownGroup: bGoldCrown || crown,
+                    capeMesh: bGoldCape || cape
+                };
+
+                if (bHead) {
+                    otterHeadGroup = bHead;
+                    if (cyber && cyber.children[0]) {
+                        cyber.children[0].position.set(0, 0.21, 0.43);
+                        bHead.add(cyber);
+                    }
+                    if (astro && astro.children[0]) {
+                        astro.children[0].position.set(0, 0.18, 0.0);
+                        bHead.add(astro);
+                    }
+                    if (!bGoldCrown && crown && crown.children[0]) {
+                        crown.children[0].position.set(0, 0.68, 0.0);
+                        bHead.add(crown);
+                    }
+                }
+                if (bTail) otterTailGroup = bTail;
+                if (bArmL) otterLeftArm = bArmL;
+                if (bArmR) otterRightArm = bArmR;
+                if (bLegL && bLegR) {
+                    otterLeftLeg = bLegL;
+                    otterRightLeg = bLegR;
+                    otter3D.legBaseZ = bLegL.position.z;
+                }
+                if (bEyeL && bEyeR) {
+                    otterEyeL = bEyeL;
+                    otterEyeR = bEyeR;
+                }
+                if (bEarL && bEarR) {
+                    otterEarL = bEarL;
+                    otterEarR = bEarR;
+                    otter3D.earBaseYL = bEarL.position.y;
+                    otter3D.earBaseYR = bEarR.position.y;
+                }
+
+                otter3D.blenderLoaded = true;
+                setOtterSkin(otter3D.skin || 'classic');
+            };
+
+            const onError = (err) => {
+                console.warn('Blender-Dotter Fallback auf prozedurales Modell:', err);
+            };
+
+            if (window.DOTTER_GLB_BASE64) {
+                try {
+                    const binStr = atob(window.DOTTER_GLB_BASE64);
+                    const bytes = new Uint8Array(binStr.length);
+                    for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+                    loader.parse(bytes.buffer, '', onLoaded, onError);
+                    return;
+                } catch (e) {
+                    onError(e);
+                }
+            }
+            loader.load('./dotter.glb', onLoaded, undefined, onError);
+        }
+
+        function loadGlbFromBase64OrUrl(loader, base64Data, fallbackUrl, onLoaded, label) {
+            const onError = (err) => {
+                console.warn(`Blender-Asset ${label} Fallback auf prozedural:`, err);
+            };
+            if (base64Data) {
+                try {
+                    const binStr = atob(base64Data);
+                    const bytes = new Uint8Array(binStr.length);
+                    for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+                    loader.parse(bytes.buffer, '', onLoaded, onError);
+                    return;
+                } catch (e) {
+                    onError(e);
+                }
+            }
+            loader.load(fallbackUrl, onLoaded, undefined, onError);
+        }
+
+        function applyWorldShadowsAndEnv(root, envMap, envIntensity = 0.7) {
+            root.traverse((obj) => {
+                if (obj.isMesh) {
+                    obj.castShadow = !(obj.material && obj.material.transparent && obj.material.opacity < 0.65);
+                    obj.receiveShadow = true;
+                    if (obj.material) {
+                        if (envMap && obj.material.metalness >= 0.25) {
+                            obj.material.envMap = envMap;
+                            obj.material.envMapIntensity = envIntensity;
+                        }
+                        obj.material.needsUpdate = true;
+                    }
+                }
+            });
+        }
+
+        function loadBlenderWorldAssets() {
+            if (typeof THREE.GLTFLoader !== 'function') return;
+            const loader = new THREE.GLTFLoader();
+            const envMap = createGoldReflectionCubeMap();
+
+            // 1. Wuppertaler Schwebebahn Gen15
+            if (schwebebahnTrain) {
+                loadGlbFromBase64OrUrl(loader, window.SCHWEBEBAHN_GLB_BASE64, './schwebebahn.glb', (gltf) => {
+                    const model = gltf.scene;
+                    applyWorldShadowsAndEnv(model, envMap, 0.85);
+                    while (schwebebahnTrain.children.length > 0) {
+                        schwebebahnTrain.remove(schwebebahnTrain.children[0]);
+                    }
+                    schwebebahnTrain.add(model);
+                }, 'schwebebahn');
+            }
+
+            // 2. WSW Busbahnhof „Schulzentrum Süd“ + WSW Linienbus 630
+            if (busShelterGroup && wswBusGroup) {
+                loadGlbFromBase64OrUrl(loader, window.BUSBAHNHOF_GLB_BASE64, './busbahnhof.glb', (gltf) => {
+                    const root = gltf.scene;
+                    applyWorldShadowsAndEnv(root, envMap, 0.75);
+                    const shelterNode = root.getObjectByName('WSW_Shelter');
+                    const busNode = root.getObjectByName('WSW_Bus');
+
+                    if (shelterNode) {
+                        shelterNode.parent && shelterNode.parent.remove(shelterNode);
+                        shelterNode.position.set(0, 0, 0);
+                        for (let i = busShelterGroup.children.length - 1; i >= 0; i--) {
+                            const ch = busShelterGroup.children[i];
+                            if (ch.userData && ch.userData.keepOnGlb) {
+                                ch.position.set(0, 3.26, 1.02);
+                            } else {
+                                busShelterGroup.remove(ch);
+                            }
+                        }
+                        busShelterGroup.add(shelterNode);
+                    }
+
+                    if (busNode) {
+                        busNode.parent && busNode.parent.remove(busNode);
+                        busNode.position.set(0, 0, 0);
+                        for (let i = wswBusGroup.children.length - 1; i >= 0; i--) {
+                            const ch = wswBusGroup.children[i];
+                            if (ch.userData && ch.userData.keepOnGlb) {
+                                ch.position.set(-4.96, 2.66, 0);
+                            } else {
+                                wswBusGroup.remove(ch);
+                            }
+                        }
+                        wswBusGroup.add(busNode);
+                    }
+                }, 'busbahnhof');
+            }
+
+            // 3. CFG-Schulgebäude (Vorderfassade im Cutaway + Außenhülle)
+            if (frontFacadeGroup && buildingGroup) {
+                loadGlbFromBase64OrUrl(loader, window.CFG_SCHULE_GLB_BASE64, './cfg-schule.glb', (gltf) => {
+                    const root = gltf.scene;
+                    applyWorldShadowsAndEnv(root, envMap, 0.65);
+                    const frontNode = root.getObjectByName('CFG_FrontFacade');
+                    const shellNode = root.getObjectByName('CFG_ExteriorShell');
+
+                    if (frontNode) {
+                        frontNode.parent && frontNode.parent.remove(frontNode);
+                        frontNode.position.set(0, 0, 0);
+                        for (const ch of frontFacadeGroup.children) {
+                            if (!(ch.userData && ch.userData.keepOnGlb)) {
+                                ch.visible = false;
+                            }
+                        }
+                        frontFacadeGroup.add(frontNode);
+                    }
+
+                    if (shellNode) {
+                        shellNode.parent && shellNode.parent.remove(shellNode);
+                        shellNode.position.set(0, 0, 0);
+                        cfgOuterStrips.forEach((s) => { s.visible = false; });
+                        buildingGroup.add(shellNode);
+                    }
+                }, 'cfg-schule');
+            }
+
+            // 4. Wuppertaler Schwebebahnstation „Elberfeld / Döppersberg“
+            if (schwebebahnStationGroup) {
+                loadGlbFromBase64OrUrl(loader, window.SCHWEBEBAHN_STATION_GLB_BASE64, './schwebebahn-station.glb', (gltf) => {
+                    const model = gltf.scene;
+                    applyWorldShadowsAndEnv(model, envMap, 0.78);
+                    for (let i = schwebebahnStationGroup.children.length - 1; i >= 0; i--) {
+                        const ch = schwebebahnStationGroup.children[i];
+                        if (ch.userData && ch.userData.keepOnGlb) {
+                            ch.position.set(0, 8.45, 3.65);
+                        } else {
+                            schwebebahnStationGroup.remove(ch);
+                        }
+                    }
+                    schwebebahnStationGroup.add(model);
+                }, 'schwebebahn-station');
+            }
         }
 
         function buildHoloTerminal() {
@@ -3608,6 +3982,22 @@
                     bg: '#052e16',
                     border: '#4ade80',
                     text: '#bbf7d0'
+                },
+                {
+                    id: 'bus',
+                    action: 'bus',
+                    x: -2.2,
+                    y: 0,
+                    z: 10.4,
+                    radius: 1.55,
+                    color: 0x0ea5e9,
+                    hex: '#38bdf8',
+                    label: 'WSW Bus 630 → 646 (Forsthaus)',
+                    line1: '🚌 BUSBAHNHOF',
+                    line2: 'Linie 630 → 646',
+                    bg: '#0c4a6e',
+                    border: '#38bdf8',
+                    text: '#e0f2fe'
                 }
             ];
 
@@ -3687,7 +4077,11 @@
             const planetOpen = !document.getElementById('planetarium-modal').classList.contains('hidden');
             const secretAdminOpen = !document.getElementById('secret-admin-modal').classList.contains('hidden');
             const zombieOpen = !document.getElementById('zombie-modal').classList.contains('hidden');
-            return adminOpen || secretOpen || planetOpen || secretAdminOpen || zombieOpen || minigameActive;
+            const busEl = document.getElementById('bus-modal');
+            const chessEl = document.getElementById('chess-modal');
+            const busOpen = busEl && !busEl.classList.contains('hidden');
+            const chessOpen = chessEl && !chessEl.classList.contains('hidden');
+            return adminOpen || secretOpen || planetOpen || secretAdminOpen || zombieOpen || busOpen || chessOpen || minigameActive;
         }
 
         function isInsideMainBuilding(x, z, groundY) {
@@ -3769,6 +4163,8 @@
                         openPlanetariumModal();
                     } else if (steppedPortal.action === 'zombie') {
                         openZombieMinigame();
+                    } else if (steppedPortal.action === 'bus') {
+                        if (typeof openBusModal === 'function') openBusModal();
                     }
                 }
             } else {
@@ -4128,6 +4524,11 @@
         }
 
         function animate3D(now) {
+            const busModalEl = document.getElementById('bus-modal');
+            if (busModalEl && !busModalEl.classList.contains('hidden')) {
+                requestAnimationFrame(animate3D);
+                return;
+            }
             const rawDt = (performance.now() - (lastTime || performance.now())) / 1000;
             lastTime = performance.now();
             const dt = Math.min(rawDt, 0.05);
@@ -4371,8 +4772,8 @@
             }
             if (otterEarL && otterEarR) {
                 const earBob = otter3D.state === 'run' ? Math.sin(otter3D.walkPhase * 2) * 0.03 : Math.sin(now * 0.004) * 0.01;
-                otterEarL.position.y = 0.26 + earBob;
-                otterEarR.position.y = 0.26 - earBob;
+                otterEarL.position.y = otter3D.earBaseYL + earBob;
+                otterEarR.position.y = otter3D.earBaseYR - earBob;
             }
             if (otterHeadGroup) {
                 if (otter3D.headShake > 0) {
@@ -4395,17 +4796,30 @@
             otter3D.tailPhase += dt * (otter3D.state === 'celebrate' ? 16 : (otter3D.state === 'run' ? 11 : 6.5));
             otterTailGroup.rotation.y = Math.sin(otter3D.tailPhase) * 0.42;
 
+            // Dynamisches Flattern des metallischen Gold-Umhangs!
+            if (otter3D.skin === 'gold' && otterSkinParts.gold && otterSkinParts.gold.capeMesh && otterSkinParts.gold.capeMesh.visible) {
+                const isMoving = otter3D.state === 'run' || !otter3D.isGrounded;
+                const targetLift = isMoving ? 0.28 : 0.04;
+                const flutter = Math.sin(now * (isMoving ? 0.016 : 0.004)) * (isMoving ? 0.09 : 0.025);
+                otterSkinParts.gold.capeMesh.rotation.x += ((targetLift + flutter) - otterSkinParts.gold.capeMesh.rotation.x) * Math.min(1, dt * 8);
+            }
+
             if (otter3D.state === 'run') {
                 const swing = Math.sin(otter3D.walkPhase) * 0.65;
-                otterLeftLeg.position.z = 0.08 + swing * 0.28;
-                otterRightLeg.position.z = 0.08 - swing * 0.28;
+                otterLeftLeg.position.z = otter3D.legBaseZ + swing * 0.26;
+                otterRightLeg.position.z = otter3D.legBaseZ - swing * 0.26;
+                otterLeftLeg.rotation.x = swing * 0.35;
+                otterRightLeg.rotation.x = -swing * 0.35;
                 otterLeftArm.rotation.x = -swing; otterRightArm.rotation.x = swing;
             } else if (!otter3D.isGrounded || otter3D.state === 'celebrate') {
                 otterLeftArm.rotation.z = 2.4; otterRightArm.rotation.z = -2.4;
                 otterLeftArm.rotation.x = 0; otterRightArm.rotation.x = 0;
+                otterLeftLeg.rotation.x = 0.22; otterRightLeg.rotation.x = -0.22;
             } else {
-                otterLeftLeg.position.z = 0.08; otterRightLeg.position.z = 0.08;
+                otterLeftLeg.position.z = otter3D.legBaseZ; otterRightLeg.position.z = otter3D.legBaseZ;
+                otterLeftLeg.rotation.x = 0; otterRightLeg.rotation.x = 0;
                 otterLeftArm.rotation.z = 0.15; otterRightArm.rotation.z = -0.15;
+                otterLeftArm.rotation.x = 0; otterRightArm.rotation.x = 0;
             }
 
             for (let i = particles3D.length - 1; i >= 0; i--) {
@@ -4600,6 +5014,22 @@
             triggerOtterCelebrate();
             setOtterSpeech(`„Admin-Bonus: +${pts} Punkte erhalten!“`, 3000);
         }
+
+        window.awardExternalPoints = function(pts, reason) {
+            if (!pts) return;
+            gameState.totalScore += pts;
+            updateHUD();
+            if (reason) setOtterSpeech(`„${reason} (+${pts} Pkt.)“`, 3000);
+        };
+
+        window.playExternalSound = function(type) {
+            try {
+                if (typeof SoundFX === 'undefined') return;
+                if (type === 'success') SoundFX.playSuccess();
+                else if (type === 'error') SoundFX.playError();
+                else if (type === 'click') SoundFX.playClick();
+            } catch (e) {}
+        };
 
         function adminToggleInterior() {
             closeAdminModal();
@@ -5987,13 +6417,22 @@
          * 10. WUPPERTAL ZOMBIE-ABWEHR MINISPIEL (Canvas-Action-Arena)
          * =========================================================================
          */
+        const EFFECT_META = {
+            rapid:  { icon: '⚡', label: 'Schnellfeuer', dur: 8.5, col: '#facc15', cls: 'bg-amber-500/25 border-amber-400 text-amber-200' },
+            triple: { icon: '✦', label: 'Mehrfach', dur: 9.0, col: '#38bdf8', cls: 'bg-sky-500/25 border-sky-400 text-sky-200' },
+            power:  { icon: '🔥', label: 'Schaden', dur: 8.5, col: '#f97316', cls: 'bg-orange-500/25 border-orange-400 text-orange-200' },
+            speed:  { icon: '💨', label: 'Tempo', dur: 8.0, col: '#22d3ee', cls: 'bg-cyan-500/25 border-cyan-400 text-cyan-200' },
+            shield: { icon: '🛡️', label: 'Schild', dur: 11.0, col: '#c084fc', cls: 'bg-purple-500/25 border-purple-400 text-purple-200' }
+        };
+
         const ZombieGame = {
             active: false,
             rafId: null,
             lastTime: 0,
             keys: {},
-            player: { x: 420, y: 260, r: 16, speed: 215, invuln: 0 },
+            player: { x: 420, y: 260, r: 16, speed: 220, invuln: 0 },
             bullets: [],
+            bossOrbs: [],
             zombies: [],
             pickups: [],
             particles: [],
@@ -6009,20 +6448,63 @@
             fireCooldown: 0,
             spawnTimer: 0,
             toSpawn: 6,
-            rapidTimer: 0,
-            tripleTimer: 0,
+            effects: { rapid: [], triple: [], power: [], speed: [], shield: [] },
+            bossAmbushTimer: 14.0,
+            bossWarnTimer: 0.0,
+            pendingBossKind: null,
+            slowTimer: 0.0,
             aimX: 600,
             aimY: 260,
             hasAim: false,
             touchMove: { active: false, id: null, ox: 0, oy: 0, dx: 0, dy: 0 }
         };
 
+        function addZombieEffectStack(kind) {
+            const meta = EFFECT_META[kind];
+            if (!meta) return;
+            ZombieGame.effects[kind].push({ rem: meta.dur, max: meta.dur });
+            const count = ZombieGame.effects[kind].length;
+            ZombieGame.floatTexts.push({
+                x: ZombieGame.player.x,
+                y: ZombieGame.player.y - 22,
+                text: `${meta.icon} ${meta.label} ×${count}`,
+                life: 0.95,
+                col: meta.col
+            });
+            updateZombieEffectsHUD();
+        }
+
+        function getEffectCount(kind) {
+            return (ZombieGame.effects[kind] && ZombieGame.effects[kind].length) || 0;
+        }
+
+        function updateZombieEffectsHUD() {
+            const bar = document.getElementById('zb-effects-bar');
+            if (!bar) return;
+            const chips = [];
+            Object.keys(EFFECT_META).forEach((k) => {
+                const arr = ZombieGame.effects[k];
+                if (!arr || arr.length === 0) return;
+                const m = EFFECT_META[k];
+                const minRem = Math.min(...arr.map((e) => e.rem));
+                const maxRem = Math.max(...arr.map((e) => e.rem));
+                const expiring = minRem < 2.5;
+                chips.push(`<span class="px-2 py-0.5 rounded-md border font-bold ${expiring ? 'bg-red-950/90 border-red-400 text-red-200 animate-pulse' : m.cls}">${m.icon} ${m.label} ×${arr.length} <span class="opacity-80">(${maxRem.toFixed(1)}s)</span></span>`);
+            });
+            if (ZombieGame.slowTimer > 0) {
+                chips.push(`<span class="px-2 py-0.5 rounded-md border bg-sky-950 border-sky-300 text-sky-200 font-bold">❄️ Verlangsamt (${ZombieGame.slowTimer.toFixed(1)}s)</span>`);
+            }
+            bar.innerHTML = chips.length > 0
+                ? chips.join('')
+                : '<span class="text-slate-500">Keine aktiven Effekte — sammle Orbs zum Stapeln (laufen ab)!</span>';
+        }
+
         function openZombieMinigame() {
             closeSecretAdminModal();
             document.getElementById('zombie-modal').classList.remove('hidden');
             document.getElementById('zb-overlay').classList.remove('hidden');
             document.getElementById('zb-overlay-title').textContent = 'Wuppertal Zombie-Abwehr';
-            document.getElementById('zb-overlay-sub').textContent = 'Wehre Wellen von grünen Rechen-Zombies, Flitzern und dem großen Mathe-Boss ab! Halte mit Auto-Feuer drauf oder zünde die Sternen-Nova!';
+            document.getElementById('zb-overlay-sub').textContent = 'Achtung: Plötzlich erscheinen Bosse! Sammle Orbs, um Effekte zu STAPELN – aber pass auf, jeder Effekt läuft irgendwann ab!';
 
             const canvas = document.getElementById('zombie-canvas');
             if (canvas && !canvas.dataset.bound) {
@@ -6094,6 +6576,7 @@
             ZombieGame.lastTime = performance.now();
             ZombieGame.player = { x: 420, y: 260, r: 16, speed: 220, invuln: 0 };
             ZombieGame.bullets = [];
+            ZombieGame.bossOrbs = [];
             ZombieGame.zombies = [];
             ZombieGame.pickups = [];
             ZombieGame.particles = [];
@@ -6106,10 +6589,15 @@
             ZombieGame.novaCharge = 40;
             ZombieGame.toSpawn = 6;
             ZombieGame.spawnTimer = 0.25;
-            ZombieGame.rapidTimer = 0;
-            ZombieGame.tripleTimer = 0;
+            ZombieGame.effects = { rapid: [], triple: [], power: [], speed: [], shield: [] };
+            ZombieGame.bossAmbushTimer = 14.0;
+            ZombieGame.bossWarnTimer = 0.0;
+            ZombieGame.pendingBossKind = null;
+            ZombieGame.slowTimer = 0.0;
             ZombieGame.fireCooldown = 0;
+            addZombieEffectStack('rapid');
             updateZombieHUD();
+            updateZombieEffectsHUD();
             if (!ZombieGame.rafId) ZombieGame.rafId = requestAnimationFrame(loopZombieGame);
         }
 
@@ -6134,18 +6622,28 @@
                 });
                 ang = Math.atan2(nearest.y - p.y, nearest.x - p.x);
             }
-            const isTriple = secretAdminState.megaWeapon || ZombieGame.tripleTimer > 0;
-            const angles = isTriple ? [ang - 0.2, ang, ang + 0.2] : [ang];
-            angles.forEach((a) => {
+            const tripleStacks = getEffectCount('triple') + (secretAdminState.megaWeapon ? 1 : 0);
+            const powerStacks = getEffectCount('power') + (secretAdminState.megaWeapon ? 1 : 0);
+            const count = Math.min(11, 1 + tripleStacks * 2);
+            const spread = 0.14;
+            const dmg = 1 + powerStacks;
+            const r = Math.min(10, 5 + powerStacks * 0.9);
+            const col = powerStacks >= 2 ? '#fb923c' : (tripleStacks >= 2 ? '#38bdf8' : '#fef08a');
+
+            for (let i = 0; i < count; i++) {
+                const offset = (i - (count - 1) * 0.5) * spread;
+                const a = ang + offset;
                 ZombieGame.bullets.push({
                     x: p.x + Math.cos(a) * 18,
                     y: p.y + Math.sin(a) * 18,
-                    vx: Math.cos(a) * 520,
-                    vy: Math.sin(a) * 520,
-                    life: 1.4,
-                    dmg: secretAdminState.megaWeapon ? 2 : 1
+                    vx: Math.cos(a) * 530,
+                    vy: Math.sin(a) * 530,
+                    life: 1.45,
+                    dmg,
+                    r,
+                    col
                 });
-            });
+            }
             SoundFX.playJump(false);
         }
 
@@ -6153,19 +6651,53 @@
             if (!ZombieGame.active || ZombieGame.novaCharge < 100) return;
             ZombieGame.novaCharge = 0;
             SoundFX.playSuccess();
+            const powerStacks = getEffectCount('power');
             for (let i = 0; i < 24; i++) {
                 const a = (i / 24) * Math.PI * 2;
                 ZombieGame.bullets.push({
                     x: ZombieGame.player.x,
                     y: ZombieGame.player.y,
-                    vx: Math.cos(a) * 540,
-                    vy: Math.sin(a) * 540,
-                    life: 1.2,
-                    dmg: 4
+                    vx: Math.cos(a) * 550,
+                    vy: Math.sin(a) * 550,
+                    life: 1.25,
+                    dmg: 4 + powerStacks * 2,
+                    r: 8,
+                    col: '#c084fc'
                 });
             }
             ZombieGame.floatTexts.push({ x: ZombieGame.player.x, y: ZombieGame.player.y - 24, text: '💥 STERNEN-NOVA!', life: 1.0, col: '#c084fc' });
             updateZombieHUD();
+        }
+
+        function spawnBoss(bossKind) {
+            const side = Math.floor(Math.random() * 4);
+            let x = 420, y = 96;
+            if (side === 0) { x = 120 + Math.random() * 600; y = 96; }
+            else if (side === 1) { x = 120 + Math.random() * 600; y = 468; }
+            else if (side === 2) { x = 22; y = 130 + Math.random() * 300; }
+            else { x = 818; y = 130 + Math.random() * 300; }
+
+            const cfg = {
+                king:  { name: 'Mathe-König', icon: '👑', color: '#7c3aed', r: 30, hp: 18 + ZombieGame.wave * 4, speed: 54 },
+                blitz: { name: 'Blitz-Boss',  icon: '⚡', color: '#f97316', r: 24, hp: 14 + ZombieGame.wave * 3, speed: 92 },
+                frost: { name: 'Frost-Titan', icon: '❄️', color: '#06b6d4', r: 32, hp: 22 + ZombieGame.wave * 4, speed: 46 }
+            }[bossKind || 'king'];
+
+            ZombieGame.zombies.push({
+                x, y,
+                r: cfg.r,
+                hp: cfg.hp,
+                maxHp: cfg.hp,
+                speed: cfg.speed,
+                type: 'boss',
+                bossKind: bossKind || 'king',
+                bossName: cfg.name,
+                bossIcon: cfg.icon,
+                bossColor: cfg.color,
+                shootTimer: 2.2
+            });
+            SoundFX.playError();
+            ZombieGame.floatTexts.push({ x: 420, y: 155, text: `${cfg.icon} ${cfg.name.toUpperCase()}!`, life: 1.8, col: cfg.color });
         }
 
         function spawnZombie() {
@@ -6176,16 +6708,32 @@
             else if (side === 2) { x = 14; y = 100 + Math.random() * 360; }
             else { x = 826; y = 100 + Math.random() * 360; }
 
-            const isBoss = (ZombieGame.wave >= 3 && ZombieGame.toSpawn === 1 && ZombieGame.wave % 3 === 0);
-            const isFast = (!isBoss && ZombieGame.wave >= 2 && Math.random() < 0.3);
+            const isWaveBoss = (ZombieGame.wave >= 3 && ZombieGame.toSpawn === 1 && ZombieGame.wave % 3 === 0);
+            if (isWaveBoss) {
+                const kinds = ['king', 'blitz', 'frost'];
+                spawnBoss(kinds[Math.floor(ZombieGame.wave / 3) % kinds.length]);
+                return;
+            }
+            const isFast = (ZombieGame.wave >= 2 && Math.random() < 0.34);
             ZombieGame.zombies.push({
                 x, y,
-                r: isBoss ? 28 : (isFast ? 13 : 17),
-                hp: isBoss ? (14 + ZombieGame.wave * 2) : (isFast ? 1 : (1 + Math.floor(ZombieGame.wave / 3))),
-                maxHp: isBoss ? (14 + ZombieGame.wave * 2) : (isFast ? 1 : (1 + Math.floor(ZombieGame.wave / 3))),
-                speed: isBoss ? 52 : (isFast ? 112 + ZombieGame.wave * 4 : 62 + ZombieGame.wave * 4),
-                type: isBoss ? 'boss' : (isFast ? 'fast' : 'normal')
+                r: isFast ? 13 : 17,
+                hp: isFast ? 1 : (1 + Math.floor(ZombieGame.wave / 3)),
+                maxHp: isFast ? 1 : (1 + Math.floor(ZombieGame.wave / 3)),
+                speed: isFast ? 114 + ZombieGame.wave * 4 : 64 + ZombieGame.wave * 4,
+                type: isFast ? 'fast' : 'normal'
             });
+        }
+
+        function dropZombiePickup(x, y) {
+            const kinds = ['heal', 'rapid', 'triple', 'power', 'speed', 'shield'];
+            const weights = [0.10, 0.22, 0.20, 0.18, 0.16, 0.14];
+            let r = Math.random(), acc = 0, pick = 'rapid';
+            for (let i = 0; i < kinds.length; i++) {
+                acc += weights[i];
+                if (r <= acc) { pick = kinds[i]; break; }
+            }
+            ZombieGame.pickups.push({ x, y, kind: pick, life: 10 });
         }
 
         function loopZombieGame(now) {
@@ -6198,7 +6746,53 @@
             const w = canvas.width, h = canvas.height;
             const p = ZombieGame.player;
 
-            // Bewegung
+            let effectsChanged = false;
+            Object.keys(EFFECT_META).forEach((k) => {
+                const arr = ZombieGame.effects[k];
+                const before = arr.length;
+                for (let i = arr.length - 1; i >= 0; i--) {
+                    arr[i].rem -= dt;
+                    if (arr[i].rem <= 0) {
+                        arr.splice(i, 1);
+                        effectsChanged = true;
+                    }
+                }
+                if (arr.length < before) {
+                    const m = EFFECT_META[k];
+                    ZombieGame.floatTexts.push({
+                        x: p.x,
+                        y: p.y - 26,
+                        text: arr.length === 0 ? `${m.icon} ${m.label} WEG!` : `${m.icon} ${m.label} -1`,
+                        life: 0.9,
+                        col: '#f87171'
+                    });
+                }
+            });
+            if (ZombieGame.slowTimer > 0) {
+                ZombieGame.slowTimer = Math.max(0, ZombieGame.slowTimer - dt);
+                effectsChanged = true;
+            }
+            if (effectsChanged || Math.floor(now / 150) !== Math.floor((now - dt * 1000) / 150)) {
+                updateZombieEffectsHUD();
+            }
+
+            if (ZombieGame.bossWarnTimer > 0) {
+                ZombieGame.bossWarnTimer -= dt;
+                if (ZombieGame.bossWarnTimer <= 0) {
+                    spawnBoss(ZombieGame.pendingBossKind);
+                    ZombieGame.pendingBossKind = null;
+                    ZombieGame.bossAmbushTimer = 19 + Math.random() * 9;
+                }
+            } else {
+                ZombieGame.bossAmbushTimer -= dt;
+                if (ZombieGame.bossAmbushTimer <= 0) {
+                    const kinds = ['king', 'blitz', 'frost'];
+                    ZombieGame.pendingBossKind = kinds[Math.floor(Math.random() * kinds.length)];
+                    ZombieGame.bossWarnTimer = 2.2;
+                    SoundFX.playError();
+                }
+            }
+
             let mx = 0, my = 0;
             if (ZombieGame.keys['KeyA'] || ZombieGame.keys['ArrowLeft']) mx -= 1;
             if (ZombieGame.keys['KeyD'] || ZombieGame.keys['ArrowRight']) mx += 1;
@@ -6208,30 +6802,28 @@
                 mx += Math.max(-1, Math.min(1, ZombieGame.touchMove.dx / 42));
                 my += Math.max(-1, Math.min(1, ZombieGame.touchMove.dy / 42));
             }
+            const speedMult = (1 + getEffectCount('speed') * 0.22) * (ZombieGame.slowTimer > 0 ? 0.58 : 1.0);
             const mm = Math.hypot(mx, my);
             if (mm > 0.05) {
-                p.x = Math.max(24, Math.min(w - 24, p.x + (mx / mm) * p.speed * Math.min(1, mm) * dt));
-                p.y = Math.max(98, Math.min(h - 24, p.y + (my / mm) * p.speed * Math.min(1, mm) * dt));
+                p.x = Math.max(24, Math.min(w - 24, p.x + (mx / mm) * p.speed * speedMult * Math.min(1, mm) * dt));
+                p.y = Math.max(98, Math.min(h - 24, p.y + (my / mm) * p.speed * speedMult * Math.min(1, mm) * dt));
             }
             if (p.invuln > 0) p.invuln -= dt;
-            if (ZombieGame.rapidTimer > 0) ZombieGame.rapidTimer -= dt;
-            if (ZombieGame.tripleTimer > 0) ZombieGame.tripleTimer -= dt;
 
-            // Auto-Feuer
             ZombieGame.fireCooldown -= dt;
-            const rate = (secretAdminState.megaWeapon || ZombieGame.rapidTimer > 0) ? 0.14 : 0.28;
+            const rapidStacks = getEffectCount('rapid') + (secretAdminState.megaWeapon ? 2 : 0);
+            const rate = Math.max(0.055, 0.29 * Math.pow(0.76, rapidStacks));
             if (ZombieGame.autoFire && ZombieGame.fireCooldown <= 0 && ZombieGame.zombies.length > 0) {
                 shootZombieBullet();
                 ZombieGame.fireCooldown = rate;
             }
 
-            // Spawn & Wellen
             if (ZombieGame.toSpawn > 0) {
                 ZombieGame.spawnTimer -= dt;
                 if (ZombieGame.spawnTimer <= 0) {
                     spawnZombie();
                     ZombieGame.toSpawn--;
-                    ZombieGame.spawnTimer = Math.max(0.35, 1.05 - ZombieGame.wave * 0.07);
+                    ZombieGame.spawnTimer = Math.max(0.32, 1.02 - ZombieGame.wave * 0.07);
                 }
             } else if (ZombieGame.zombies.length === 0) {
                 ZombieGame.wave++;
@@ -6243,7 +6835,6 @@
                 updateZombieHUD();
             }
 
-            // Projektile
             for (let i = ZombieGame.bullets.length - 1; i >= 0; i--) {
                 const b = ZombieGame.bullets[i];
                 b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
@@ -6252,22 +6843,26 @@
                 }
                 for (let j = ZombieGame.zombies.length - 1; j >= 0; j--) {
                     const z = ZombieGame.zombies[j];
-                    if (Math.hypot(b.x - z.x, b.y - z.y) < z.r + 6) {
+                    if (Math.hypot(b.x - z.x, b.y - z.y) < z.r + (b.r || 6)) {
                         z.hp -= b.dmg;
                         ZombieGame.bullets.splice(i, 1);
                         for (let k = 0; k < 5; k++) {
                             const pa = Math.random() * Math.PI * 2;
-                            ZombieGame.particles.push({ x: z.x, y: z.y, vx: Math.cos(pa) * 90, vy: Math.sin(pa) * 90, life: 0.35, col: '#84cc16' });
+                            ZombieGame.particles.push({ x: z.x, y: z.y, vx: Math.cos(pa) * 90, vy: Math.sin(pa) * 90, life: 0.35, col: z.type === 'boss' ? z.bossColor : '#84cc16' });
                         }
                         if (z.hp <= 0) {
-                            const pts = z.type === 'boss' ? 250 : (z.type === 'fast' ? 60 : 40);
+                            const pts = z.type === 'boss' ? 350 : (z.type === 'fast' ? 60 : 40);
                             ZombieGame.score += pts;
                             ZombieGame.kills++;
-                            ZombieGame.novaCharge = Math.min(100, ZombieGame.novaCharge + (z.type === 'boss' ? 35 : 10));
-                            ZombieGame.floatTexts.push({ x: z.x, y: z.y - 10, text: `+${pts}`, life: 0.7, col: '#facc15' });
-                            if (Math.random() < 0.22) {
-                                const kinds = ['heal', 'rapid', 'triple'];
-                                ZombieGame.pickups.push({ x: z.x, y: z.y, kind: kinds[Math.floor(Math.random() * kinds.length)], life: 9 });
+                            ZombieGame.novaCharge = Math.min(100, ZombieGame.novaCharge + (z.type === 'boss' ? 40 : 10));
+                            ZombieGame.floatTexts.push({ x: z.x, y: z.y - 10, text: `+${pts}`, life: 0.75, col: '#facc15' });
+                            if (z.type === 'boss') {
+                                for (let d = 0; d < 3; d++) {
+                                    dropZombiePickup(z.x + (d - 1) * 28, z.y + (Math.random() - 0.5) * 18);
+                                }
+                                SoundFX.playSuccess();
+                            } else if (Math.random() < 0.34) {
+                                dropZombiePickup(z.x, z.y);
                             }
                             ZombieGame.zombies.splice(j, 1);
                             updateZombieHUD();
@@ -6277,49 +6872,62 @@
                 }
             }
 
-            // Pickups
+            for (let i = ZombieGame.bossOrbs.length - 1; i >= 0; i--) {
+                const orb = ZombieGame.bossOrbs[i];
+                orb.x += orb.vx * dt; orb.y += orb.vy * dt; orb.life -= dt;
+                if (orb.life <= 0 || orb.x < 0 || orb.x > w || orb.y < 82 || orb.y > h) {
+                    ZombieGame.bossOrbs.splice(i, 1); continue;
+                }
+                if (Math.hypot(orb.x - p.x, orb.y - p.y) < p.r + orb.r && p.invuln <= 0) {
+                    ZombieGame.bossOrbs.splice(i, 1);
+                    damageZombiePlayer(orb.bossKind === 'frost');
+                    if (!ZombieGame.active) return;
+                }
+            }
+
             for (let i = ZombieGame.pickups.length - 1; i >= 0; i--) {
                 const pk = ZombieGame.pickups[i];
                 pk.life -= dt;
                 if (pk.life <= 0) { ZombieGame.pickups.splice(i, 1); continue; }
-                if (Math.hypot(pk.x - p.x, pk.y - p.y) < p.r + 16) {
+                if (Math.hypot(pk.x - p.x, pk.y - p.y) < p.r + 18) {
                     SoundFX.playSuccess();
-                    if (pk.kind === 'heal') { ZombieGame.hp = Math.min(ZombieGame.maxHp, ZombieGame.hp + 1); }
-                    else if (pk.kind === 'rapid') { ZombieGame.rapidTimer = 6.5; }
-                    else { ZombieGame.tripleTimer = 6.5; }
-                    ZombieGame.floatTexts.push({ x: pk.x, y: pk.y - 12, text: pk.kind === 'heal' ? '+1 ❤' : (pk.kind === 'rapid' ? '⚡ SCHNELL!' : '✦ 3× SCHUSS!'), life: 0.9, col: '#34d399' });
+                    if (pk.kind === 'heal') {
+                        ZombieGame.hp = Math.min(ZombieGame.maxHp, ZombieGame.hp + 1);
+                        ZombieGame.floatTexts.push({ x: pk.x, y: pk.y - 12, text: '+1 ❤', life: 0.9, col: '#fb7185' });
+                    } else {
+                        addZombieEffectStack(pk.kind);
+                    }
                     ZombieGame.pickups.splice(i, 1);
                     updateZombieHUD();
                 }
             }
 
-            // Zombies bewegen & Kollision mit Dotter
             for (let i = ZombieGame.zombies.length - 1; i >= 0; i--) {
                 const z = ZombieGame.zombies[i];
                 const ang = Math.atan2(p.y - z.y, p.x - z.x);
                 z.x += Math.cos(ang) * z.speed * dt;
                 z.y += Math.sin(ang) * z.speed * dt;
+                if (z.type === 'boss') {
+                    z.shootTimer -= dt;
+                    if (z.shootTimer <= 0) {
+                        z.shootTimer = z.bossKind === 'blitz' ? 2.1 : 2.9;
+                        const shots = z.bossKind === 'king' ? 3 : 1;
+                        for (let s = 0; s < shots; s++) {
+                            const oa = ang + (s - (shots - 1) * 0.5) * 0.28;
+                            ZombieGame.bossOrbs.push({
+                                x: z.x, y: z.y,
+                                vx: Math.cos(oa) * 185, vy: Math.sin(oa) * 185,
+                                r: 8, life: 4.0, color: z.bossColor, bossKind: z.bossKind
+                            });
+                        }
+                    }
+                }
                 if (Math.hypot(z.x - p.x, z.y - p.y) < z.r + p.r - 3 && p.invuln <= 0) {
-                    if (!secretAdminState.godMode) {
-                        ZombieGame.hp--;
-                        SoundFX.playError();
-                    }
-                    p.invuln = 1.0;
-                    updateZombieHUD();
-                    if (ZombieGame.hp <= 0) {
-                        ZombieGame.active = false;
-                        bankZombieBonus();
-                        document.getElementById('zb-overlay-title').textContent = 'Game Over!';
-                        document.getElementById('zb-overlay-sub').textContent = `Welle ${ZombieGame.wave} • ${ZombieGame.kills} Zombies besiegt • +${ZombieGame.bankedScore} Bonuspunkte fürs Hauptspiel!`;
-                        document.getElementById('zb-overlay').classList.remove('hidden');
-                        ZombieGame.rafId = null;
-                        drawZombieScene(ctx, w, h, now);
-                        return;
-                    }
+                    damageZombiePlayer(z.type === 'boss' && z.bossKind === 'frost');
+                    if (!ZombieGame.active) return;
                 }
             }
 
-            // Partikel & schwebende Texte
             for (let i = ZombieGame.particles.length - 1; i >= 0; i--) {
                 const pt = ZombieGame.particles[i];
                 pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
@@ -6335,15 +6943,49 @@
             ZombieGame.rafId = requestAnimationFrame(loopZombieGame);
         }
 
+        function damageZombiePlayer(isFrost) {
+            const p = ZombieGame.player;
+            p.invuln = 1.05;
+            if (secretAdminState.godMode) return;
+            if (ZombieGame.effects.shield.length > 0) {
+                ZombieGame.effects.shield.pop();
+                SoundFX.playJump(true);
+                ZombieGame.floatTexts.push({ x: p.x, y: p.y - 24, text: '🛡️ GEBLOCKT!', life: 0.9, col: '#c084fc' });
+                updateZombieEffectsHUD();
+                return;
+            }
+            ZombieGame.hp--;
+            SoundFX.playError();
+            if (isFrost) {
+                ZombieGame.slowTimer = 3.2;
+                const activeKinds = ['rapid', 'triple', 'power', 'speed'].filter((k) => ZombieGame.effects[k].length > 0);
+                if (activeKinds.length > 0) {
+                    const steal = activeKinds[Math.floor(Math.random() * activeKinds.length)];
+                    ZombieGame.effects[steal].pop();
+                    ZombieGame.floatTexts.push({ x: p.x, y: p.y - 36, text: `❄️ ${EFFECT_META[steal].label} GEKLAUT!`, life: 1.1, col: '#67e8f9' });
+                }
+                updateZombieEffectsHUD();
+            }
+            updateZombieHUD();
+            if (ZombieGame.hp <= 0) {
+                ZombieGame.active = false;
+                bankZombieBonus();
+                document.getElementById('zb-overlay-title').textContent = 'Game Over!';
+                document.getElementById('zb-overlay-sub').textContent = `Welle ${ZombieGame.wave} • ${ZombieGame.kills} Zombies besiegt • +${ZombieGame.bankedScore} Bonuspunkte fürs Hauptspiel!`;
+                document.getElementById('zb-overlay').classList.remove('hidden');
+                const canvas = document.getElementById('zombie-canvas');
+                drawZombieScene(canvas.getContext('2d'), canvas.width, canvas.height, performance.now());
+                ZombieGame.rafId = null;
+            }
+        }
+
         function drawZombieScene(ctx, w, h, now) {
-            // Nacht-Pflaster Wuppertal
             ctx.fillStyle = '#0f172a';
             ctx.fillRect(0, 0, w, h);
             ctx.strokeStyle = 'rgba(100,116,139,0.16)';
             for (let x = 0; x < w; x += 48) { ctx.beginPath(); ctx.moveTo(x, 86); ctx.lineTo(x, h); ctx.stroke(); }
             for (let y = 86; y < h; y += 36) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
 
-            // Wupper-Streifen & Mini-Schwebebahn oben
             ctx.fillStyle = '#0c4a6e';
             ctx.fillRect(0, 0, w, 82);
             ctx.fillStyle = '#15803d';
@@ -6356,19 +6998,29 @@
             ctx.fillStyle = '#fef08a';
             ctx.fillRect(tx + 8, 35, 52, 8);
 
-            // Pickups
             ZombieGame.pickups.forEach((pk) => {
-                ctx.fillStyle = pk.kind === 'heal' ? '#f43f5e' : (pk.kind === 'rapid' ? '#facc15' : '#38bdf8');
-                ctx.beginPath(); ctx.arc(pk.x, pk.y, 11, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#0f172a'; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center';
-                ctx.fillText(pk.kind === 'heal' ? '♥' : (pk.kind === 'rapid' ? '⚡' : '3'), pk.x, pk.y + 4);
+                const bg = pk.kind === 'heal' ? '#f43f5e' : (EFFECT_META[pk.kind] ? EFFECT_META[pk.kind].col : '#38bdf8');
+                const sym = pk.kind === 'heal' ? '♥' : (EFFECT_META[pk.kind] ? EFFECT_META[pk.kind].icon : '✦');
+                ctx.globalAlpha = pk.life < 2.2 ? (0.45 + 0.55 * Math.sin(now * 0.02)) : 1;
+                ctx.fillStyle = bg;
+                ctx.beginPath(); ctx.arc(pk.x, pk.y, 13, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+                ctx.fillStyle = '#0f172a'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+                ctx.fillText(sym, pk.x, pk.y + 4);
+            });
+            ctx.globalAlpha = 1;
+
+            ZombieGame.bossOrbs.forEach((orb) => {
+                ctx.fillStyle = orb.color || '#ef4444';
+                ctx.beginPath(); ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
             });
 
-            // Dotter der Otter
             const p = ZombieGame.player;
             if (p.invuln <= 0 || Math.floor(now / 80) % 2 === 0) {
-                if (secretAdminState.godMode) {
-                    ctx.strokeStyle = 'rgba(34,211,238,0.85)'; ctx.lineWidth = 3;
+                if (secretAdminState.godMode || getEffectCount('shield') > 0) {
+                    ctx.strokeStyle = secretAdminState.godMode ? 'rgba(34,211,238,0.9)' : 'rgba(192,132,252,0.85)';
+                    ctx.lineWidth = 3;
                     ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 7, 0, Math.PI * 2); ctx.stroke();
                 }
                 ctx.fillStyle = '#9c6635';
@@ -6379,29 +7031,36 @@
                 ctx.beginPath(); ctx.arc(p.x, p.y - 3, 4.5, 0, Math.PI * 2); ctx.fill();
             }
 
-            // Projektile
             ZombieGame.bullets.forEach((b) => {
-                ctx.fillStyle = '#fef08a';
-                ctx.beginPath(); ctx.arc(b.x, b.y, 5, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = b.col || '#fef08a';
+                ctx.beginPath(); ctx.arc(b.x, b.y, b.r || 5, 0, Math.PI * 2); ctx.fill();
             });
 
-            // Zombies
             ZombieGame.zombies.forEach((z) => {
-                ctx.fillStyle = z.type === 'boss' ? '#7c3aed' : (z.type === 'fast' ? '#a3e635' : '#22c55e');
+                ctx.fillStyle = z.type === 'boss' ? (z.bossColor || '#7c3aed') : (z.type === 'fast' ? '#a3e635' : '#22c55e');
                 ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, Math.PI * 2); ctx.fill();
                 ctx.fillStyle = '#0f172a';
-                ctx.beginPath(); ctx.arc(z.x - z.r * 0.3, z.y - 3, 2.8, 0, Math.PI * 2); ctx.fill();
-                ctx.beginPath(); ctx.arc(z.x + z.r * 0.3, z.y - 3, 2.8, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(z.x - z.r * 0.3, z.y - 3, z.type === 'boss' ? 4 : 2.8, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(z.x + z.r * 0.3, z.y - 3, z.type === 'boss' ? 4 : 2.8, 0, Math.PI * 2); ctx.fill();
                 if (z.type === 'boss') {
                     ctx.fillStyle = '#facc15';
-                    ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
-                    ctx.fillText('👑', z.x, z.y - z.r - 10);
-                    ctx.fillStyle = '#1e293b'; ctx.fillRect(z.x - 28, z.y - z.r - 8, 56, 6);
-                    ctx.fillStyle = '#ef4444'; ctx.fillRect(z.x - 28, z.y - z.r - 8, 56 * (z.hp / z.maxHp), 6);
+                    ctx.font = 'bold 17px sans-serif'; ctx.textAlign = 'center';
+                    ctx.fillText(z.bossIcon || '👑', z.x, z.y - z.r - 12);
+                    ctx.fillStyle = '#1e293b'; ctx.fillRect(z.x - 32, z.y - z.r - 9, 64, 7);
+                    ctx.fillStyle = '#ef4444'; ctx.fillRect(z.x - 32, z.y - z.r - 9, 64 * Math.max(0, z.hp / z.maxHp), 7);
                 }
             });
 
-            // Partikel & Texte
+            if (ZombieGame.bossWarnTimer > 0) {
+                const blink = Math.floor(now / 120) % 2 === 0;
+                ctx.fillStyle = blink ? 'rgba(220, 38, 38, 0.85)' : 'rgba(153, 27, 27, 0.72)';
+                ctx.fillRect(140, 102, w - 280, 42);
+                ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5;
+                ctx.strokeRect(140, 102, w - 280, 42);
+                ctx.fillStyle = '#fef08a'; ctx.font = 'bold 18px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
+                ctx.fillText('⚠️ ÜBERRASCHUNGS-BOSS IM ANMARSCH! ⚠️', w * 0.5, 129);
+            }
+
             ZombieGame.particles.forEach((pt) => {
                 ctx.fillStyle = pt.col;
                 ctx.globalAlpha = Math.max(0, pt.life / 0.35);
@@ -6430,6 +7089,8 @@
                 closePlanetariumModal();
                 closeSecretAdminModal();
                 closeZombieMinigame();
+                if (typeof closeBusModal === 'function') closeBusModal();
+                if (typeof closeChessModal === 'function') closeChessModal();
                 document.getElementById('cool-panel').classList.add('hidden');
                 return;
             }
@@ -6442,6 +7103,15 @@
             }
 
             const isTyping = document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
+
+            const busOpen = !document.getElementById('bus-modal').classList.contains('hidden');
+            const chessOpen = !document.getElementById('chess-modal').classList.contains('hidden');
+            if (busOpen && !chessOpen && !isTyping && window.Bus3DInput) {
+                if (NAV_KEYS.includes(e.code)) e.preventDefault();
+                window.Bus3DInput.onKeyDown(e.code, e.repeat);
+                return;
+            }
+
             const anyModalOpen = isAnyModalOpen();
 
             if (isTyping || anyModalOpen) {
@@ -6462,6 +7132,7 @@
         document.addEventListener('keyup', (e) => {
             keysPressed[e.code] = false;
             ZombieGame.keys[e.code] = false;
+            if (window.Bus3DInput) window.Bus3DInput.onKeyUp(e.code);
         });
 
         window.addEventListener('blur', () => {
@@ -6479,5 +7150,325 @@
             requestAnimationFrame(animate3D);
         };
     </script>
+
+    <!-- ============================================================
+         WSW BUSFAHRT MODAL (Linie 630 → Umstieg Parkstraße → 646 → Forsthaus)
+         ============================================================ -->
+    <div id="bus-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+        <div class="w-full max-w-5xl max-h-[94dvh] bg-slate-900 border-2 border-sky-400/75 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <!-- Header -->
+            <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-950 border-b border-sky-500/30">
+                <div class="flex items-center gap-2.5">
+                    <span id="bus-line-badge" class="px-2.5 py-1 rounded-lg bg-sky-600 text-white font-mono font-extrabold text-sm shadow">630</span>
+                    <div>
+                        <h2 class="text-sm sm:text-base font-extrabold text-white leading-tight">WSW Busfahrt • Schulzentrum Süd ➔ Forsthaus</h2>
+                        <p id="bus-route-subtitle" class="text-[11px] font-mono text-sky-300">Richtung Lichtscheid / Parkstraße (Umstieg auf 646 nötig!)</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="bus-score-pill" class="px-2.5 py-1 rounded-lg bg-emerald-950 border border-emerald-500/50 text-emerald-300 font-mono text-xs font-bold">⭐ 0 Halte</span>
+                    <button type="button" onclick="closeBusModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-bold cursor-pointer">✕ Zurück ans CFG</button>
+                </div>
+            </div>
+
+            <!-- Content -->
+            <div class="flex-1 overflow-y-auto p-3 sm:p-4 flex flex-col gap-3">
+                <!-- Echtes 3D-Busfahrspiel Viewport -->
+                <div class="relative rounded-2xl overflow-hidden border-2 border-sky-400/60 bg-slate-950 shrink-0 shadow-2xl">
+                    <div id="bus-3d-viewport" class="w-full h-[245px] sm:h-[310px] relative select-none"></div>
+
+                    <!-- Top-Left Live HUD -->
+                    <div class="absolute top-2 left-2 flex flex-wrap items-center gap-1.5 pointer-events-none z-10">
+                        <span id="bus3d-speed" class="px-2.5 py-1 rounded-full bg-slate-950/85 border border-sky-400/60 text-sky-200 font-mono text-xs font-extrabold shadow">0 km/h</span>
+                        <span id="bus3d-next-stop" class="px-2.5 py-1 rounded-full bg-slate-950/85 border border-emerald-400/60 text-emerald-200 font-mono text-[11px] font-bold shadow">Nächster Halt: Taunusweg</span>
+                        <span id="bus3d-coins" class="px-2.5 py-1 rounded-full bg-amber-950/90 border border-amber-400/70 text-amber-200 font-mono text-xs font-extrabold shadow">🪙 0</span>
+                    </div>
+
+                    <!-- Top-Right Action Pills -->
+                    <div class="absolute top-2 right-2 flex items-center gap-1.5 z-10">
+                        <button type="button" id="btn-bus3d-cam" onclick="bus3DToggleCamera()" class="px-2.5 py-1 bg-slate-950/85 text-cyan-200 border border-cyan-400/60 text-[11px] font-bold cursor-pointer">🎥 Verfolger</button>
+                        <button type="button" onclick="bus3DHonk()" class="px-2.5 py-1 bg-amber-600/85 text-white border border-amber-300/70 text-[11px] font-bold cursor-pointer">📯 Hupe</button>
+                        <button type="button" onclick="bus3DParkAtNearest()" class="px-2.5 py-1 bg-emerald-600/85 text-white border border-emerald-300/70 text-[11px] font-bold cursor-pointer">🅿️ Halten</button>
+                    </div>
+
+                    <!-- Bottom Driving Controls (Touch & Maus) -->
+                    <div class="absolute bottom-2 left-2 right-2 flex items-end justify-between pointer-events-none z-10">
+                        <div class="flex items-center gap-1.5 pointer-events-auto">
+                            <button type="button" onpointerdown="bus3DSetControl('left', true)" onpointerup="bus3DSetControl('left', false)" onpointerleave="bus3DSetControl('left', false)" onpointercancel="bus3DSetControl('left', false)" class="px-3.5 py-2 bg-slate-950/80 text-white border border-white/30 text-xs font-extrabold cursor-pointer select-none">⬅ Links</button>
+                            <button type="button" onpointerdown="bus3DSetControl('right', true)" onpointerup="bus3DSetControl('right', false)" onpointerleave="bus3DSetControl('right', false)" onpointercancel="bus3DSetControl('right', false)" class="px-3.5 py-2 bg-slate-950/80 text-white border border-white/30 text-xs font-extrabold cursor-pointer select-none">➡ Rechts</button>
+                        </div>
+                        <span class="hidden md:inline-block px-2.5 py-1 rounded-full bg-slate-950/75 text-slate-200 border border-slate-600/60 text-[10px] font-mono">WASD / Pfeiltasten = Fahren • C = Kamera • H = Hupe</span>
+                        <div class="flex items-center gap-1.5 pointer-events-auto">
+                            <button type="button" onpointerdown="bus3DSetControl('brake', true)" onpointerup="bus3DSetControl('brake', false)" onpointerleave="bus3DSetControl('brake', false)" onpointercancel="bus3DSetControl('brake', false)" class="px-3.5 py-2 bg-rose-700/85 text-white border border-rose-300/70 text-xs font-extrabold cursor-pointer select-none">🛑 Bremse</button>
+                            <button type="button" onpointerdown="bus3DSetControl('gas', true)" onpointerup="bus3DSetControl('gas', false)" onpointerleave="bus3DSetControl('gas', false)" onpointercancel="bus3DSetControl('gas', false)" class="px-4 py-2 bg-emerald-600/90 text-white border border-emerald-200/80 text-xs font-extrabold cursor-pointer select-none">⛽ Gas</button>
+                        </div>
+                    </div>
+
+                    <div id="bus-announcement" class="hidden absolute bottom-14 left-3 right-3 px-3 py-2 rounded-xl bg-amber-950/95 border border-amber-400 text-amber-200 text-xs font-bold shadow-lg text-center z-20"></div>
+                </div>
+
+                <!-- Route Strip (Perlschnur) -->
+                <div class="bg-slate-950/80 border border-slate-700 rounded-xl p-2.5">
+                    <div class="flex items-center justify-between mb-1.5 text-[11px] font-mono">
+                        <span class="text-sky-300 font-bold">LINIE 630 (Schulzentrum Süd → Parkstraße)</span>
+                        <span class="text-amber-300 font-bold">🔄 UMSTIEG</span>
+                        <span class="text-emerald-300 font-bold">LINIE 646 (Parkstraße → Forsthaus)</span>
+                    </div>
+                    <div id="bus-stops-strip" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+                </div>
+
+                <!-- Controls Row -->
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950/75 border border-slate-700 rounded-xl p-2.5">
+                    <button type="button" id="btn-bus-prev" onclick="busMoveStep(-1)" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-white border border-slate-600 text-xs font-bold cursor-pointer">⬅ Vorherige Haltestelle</button>
+                    <button type="button" id="btn-bus-transfer" onclick="busTransferLine()" class="hidden px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs sm:text-sm shadow-lg cursor-pointer animate-pulse">🔄 Umsteigen: Linie 630 ➔ Linie 646</button>
+                    <button type="button" id="btn-bus-next" onclick="busMoveStep(1)" class="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-35 text-white border border-sky-300/60 text-xs font-bold cursor-pointer">Nächste Haltestelle ➡</button>
+                </div>
+
+                <!-- Active Stop Panel & Minigame Area -->
+                <div id="bus-stop-panel" class="bg-slate-800/80 border border-slate-700 rounded-xl p-3 sm:p-4"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         FORSTHAUS SCHACH MODAL + ADMIN-PANEL (Dotter, Springende Bauern, Doppelzug & mehr!)
+         ============================================================ -->
+    <div id="chess-modal" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+        <div class="w-full max-w-6xl max-h-[95dvh] bg-slate-900 border-2 border-amber-400/75 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <!-- Header -->
+            <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-950 border-b border-amber-500/30">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">♟️</span>
+                    <div>
+                        <h2 class="text-sm sm:text-base font-extrabold text-white leading-tight">Schach an der Haltestelle „Forsthaus“ (WSW 646)</h2>
+                        <p id="chess-status-text" class="text-[11px] font-mono text-amber-300">Weiß (Du) ist am Zug!</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" id="btn-chess-admin" onclick="toggleChessAdminPanel()" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white border border-purple-300/60 text-xs font-bold cursor-pointer">🔐 Schach-Admin</button>
+                    <button type="button" onclick="chessUndoMove()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-bold cursor-pointer">↩ Zug zurück</button>
+                    <button type="button" onclick="chessShowHint()" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold cursor-pointer">💡 Tipp</button>
+                    <button type="button" onclick="chessResetGame()" class="px-2.5 py-1.5 rounded-lg bg-sky-700 hover:bg-sky-600 text-white text-xs font-bold cursor-pointer">🔄 Neu</button>
+                    <button type="button" onclick="closeChessModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-bold cursor-pointer">✕ Bus</button>
+                </div>
+            </div>
+
+            <!-- Gegner- & KI-Geschwindigkeits-Leiste -->
+            <div class="px-3 py-2 bg-slate-950/90 border-b border-slate-800 flex flex-col gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div id="chess-opponent-bar" class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[10px] font-mono text-slate-400 font-bold uppercase mr-0.5">Gegner:</span>
+                        <button type="button" id="opp-btn-beginner" onclick="chessSetOpponent('beginner')" class="chess-opp-btn px-2.5 py-1 bg-slate-800/80 text-slate-200 border border-slate-600 text-[11px] font-bold cursor-pointer">🐣 Anfänger (600)</button>
+                        <button type="button" id="opp-btn-school" onclick="chessSetOpponent('school')" class="chess-opp-btn px-2.5 py-1 bg-sky-600/80 text-white border border-sky-300 text-[11px] font-bold cursor-pointer">🏫 CFG-Meister (1200)</button>
+                        <button type="button" id="opp-btn-grandmaster" onclick="chessSetOpponent('grandmaster')" class="chess-opp-btn px-2.5 py-1 bg-slate-800/80 text-slate-200 border border-slate-600 text-[11px] font-bold cursor-pointer">🏆 Großmeister (2200)</button>
+                        <button type="button" id="opp-btn-starpfish" onclick="chessSetOpponent('starpfish')" class="chess-opp-btn px-2.5 py-1 bg-amber-700/80 text-amber-100 border border-amber-400/70 text-[11px] font-extrabold cursor-pointer">🐟 Starpfish 910 (4000)</button>
+                        <button type="button" id="opp-btn-stockfish19" onclick="chessSetOpponent('stockfish19')" class="chess-opp-btn px-2.5 py-1 bg-rose-800/85 text-rose-100 border border-rose-400/80 text-[11px] font-extrabold cursor-pointer">🦈 Stockfish 19 (10.000)</button>
+                        <button type="button" id="opp-btn-stockfish1b" onclick="chessSetOpponent('stockfish1b')" class="chess-opp-btn px-2.5 py-1 bg-fuchsia-800/90 text-fuchsia-100 border border-fuchsia-300/80 text-[11px] font-extrabold cursor-pointer">🌌 Stockfish 19 (1 Billiarde • Normal)</button>
+                    </div>
+                    <div id="chess-speed-bar" class="flex flex-wrap items-center gap-1">
+                        <span class="text-[10px] font-mono text-slate-400 font-bold uppercase mr-0.5">KI-Tempo:</span>
+                        <button type="button" id="spd-btn-120" onclick="chessSetAISpeed(120)" class="chess-spd-btn px-2 py-1 bg-slate-800/80 text-slate-200 border border-slate-600 text-[10px] font-mono font-bold cursor-pointer">⚡ Blitz</button>
+                        <button type="button" id="spd-btn-400" onclick="chessSetAISpeed(400)" class="chess-spd-btn px-2 py-1 bg-emerald-600/80 text-white border border-emerald-300 text-[10px] font-mono font-bold cursor-pointer">🏃 Schnell</button>
+                        <button type="button" id="spd-btn-900" onclick="chessSetAISpeed(900)" class="chess-spd-btn px-2 py-1 bg-slate-800/80 text-slate-200 border border-slate-600 text-[10px] font-mono font-bold cursor-pointer">🧠 Normal</button>
+                        <button type="button" id="spd-btn-1600" onclick="chessSetAISpeed(1600)" class="chess-spd-btn px-2 py-1 bg-slate-800/80 text-slate-200 border border-slate-600 text-[10px] font-mono font-bold cursor-pointer">🐢 Langsam</button>
+                    </div>
+                </div>
+                <div id="chess-boss-banner" class="hidden px-3 py-1.5 rounded-xl bg-rose-950/90 border border-rose-400 text-rose-100 text-[11px] font-bold text-center shadow"></div>
+                <div id="chess-boss-defeat-banner" class="hidden px-4 py-2.5 rounded-2xl bg-gradient-to-r from-fuchsia-900 via-rose-900 to-amber-900 border-2 border-yellow-300 text-white text-sm font-extrabold text-center shadow-2xl animate-pulse"></div>
+            </div>
+
+            <!-- Body -->
+            <div class="flex-1 overflow-y-auto p-3 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+                <!-- Chess Board Column -->
+                <div class="lg:col-span-7 flex flex-col items-center gap-2">
+                    <!-- Active Cheats Badges -->
+                    <div id="chess-active-badges" class="flex flex-wrap items-center justify-center gap-1.5 min-h-[24px]"></div>
+                    <div id="chess-board" class="w-full max-w-[480px] aspect-square grid grid-cols-8 grid-rows-8 rounded-xl overflow-hidden border-4 border-amber-700 shadow-2xl select-none"></div>
+
+                    <!-- Gojo Fluchtechnik-Leiste (sichtbar sobald mindestens 1 Gojo oder Wöwi auf dem Brett steht!) -->
+                    <div id="gojo-ability-bar" class="hidden w-full max-w-[480px] bg-slate-950/90 border-2 border-cyan-400/75 rounded-2xl p-2.5 shadow-xl flex flex-col gap-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span id="gojo-bar-avatar" class="w-8 h-8 inline-flex items-center justify-center rounded-full bg-slate-900 border border-cyan-400 overflow-hidden shrink-0"></span>
+                                <div class="leading-tight">
+                                    <div class="text-xs font-extrabold text-cyan-200"><span id="gojo-power-title">Gojo-Power ×1</span> • ♾️ Unendlichkeit aktiv</div>
+                                    <div class="text-[10px] text-slate-300">Unnehmbar! Mehr Gojos/Wöwis = größeres Blau/Rot &amp; mehr Hollow-Nuke-Reihen!</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                            <button type="button" id="btn-gojo-blue" onclick="chessEnterMode('gojoBlue')" class="px-2.5 py-2 bg-sky-600/80 hover:bg-sky-500/90 text-white border border-sky-300 text-[11px] font-extrabold cursor-pointer flex items-center justify-center gap-1">
+                                <span id="gojo-blue-label">🔵 Blau (3×3)</span>
+                                <span id="gojo-blue-cd" class="text-[9px] font-mono bg-slate-950/80 px-1.5 py-0.5 rounded-full">Bereit</span>
+                            </button>
+                            <button type="button" id="btn-gojo-red" onclick="chessEnterMode('gojoRed')" class="px-2.5 py-2 bg-rose-600/80 hover:bg-rose-500/90 text-white border border-rose-300 text-[11px] font-extrabold cursor-pointer flex items-center justify-center gap-1">
+                                <span id="gojo-red-label">🔴 Rot (3×3)</span>
+                                <span id="gojo-red-cd" class="text-[9px] font-mono bg-slate-950/80 px-1.5 py-0.5 rounded-full">Bereit</span>
+                            </button>
+                            <button type="button" id="btn-gojo-purple" onclick="chessEnterMode('gojoPurple')" class="px-2.5 py-2 bg-purple-600/85 hover:bg-purple-500/95 text-white border border-purple-300 text-[11px] font-extrabold cursor-pointer flex items-center justify-center gap-1">
+                                <span id="gojo-purple-label">🟣 Hollow Nuke (1R)</span>
+                                <span id="gojo-purple-cd" class="text-[9px] font-mono bg-slate-950/80 px-1.5 py-0.5 rounded-full">Bereit!</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Anime-Helden & Wöwi Aktionsleiste -->
+                    <div id="anime-ability-bar" class="hidden w-full max-w-[480px] bg-slate-950/90 border border-fuchsia-400/70 rounded-2xl p-2 shadow-xl flex flex-wrap items-center justify-center gap-1.5">
+                        <button type="button" id="btn-woewi-copy" onclick="chessEnterMode('woewiCopy')" class="hidden px-2.5 py-1.5 bg-amber-600/85 hover:bg-amber-500 text-white border border-amber-200 text-[11px] font-extrabold cursor-pointer">🪞 Wöwi: Kopieren</button>
+                        <button type="button" id="btn-goku-kame" onclick="chessEnterMode('gokuKame')" class="hidden px-2.5 py-1.5 bg-orange-600/85 hover:bg-orange-500 text-white border border-yellow-200 text-[11px] font-extrabold cursor-pointer flex items-center gap-1"><span>🔥 Kamehameha</span><span id="goku-cd" class="text-[9px] font-mono bg-slate-950/80 px-1.5 py-0.5 rounded-full">Bereit</span></button>
+                        <button type="button" id="btn-naruto-clone" onclick="chessCastNarutoClones()" class="hidden px-2.5 py-1.5 bg-yellow-600/90 hover:bg-yellow-500 text-slate-950 border border-yellow-200 text-[11px] font-extrabold cursor-pointer flex items-center gap-1"><span>🌀 Doppelgänger</span><span id="naruto-cd" class="text-[9px] font-mono bg-slate-950/80 text-white px-1.5 py-0.5 rounded-full">Bereit</span></button>
+                        <button type="button" id="btn-luffy-gatling" onclick="chessCastLuffyGatling()" class="hidden px-2.5 py-1.5 bg-red-600/85 hover:bg-red-500 text-white border border-rose-200 text-[11px] font-extrabold cursor-pointer flex items-center gap-1"><span>👊 Gum-Gum Gatling</span><span id="luffy-cd" class="text-[9px] font-mono bg-slate-950/80 px-1.5 py-0.5 rounded-full">Bereit</span></button>
+                    </div>
+
+                    <div class="w-full max-w-[480px] flex items-center justify-between text-[11px] font-mono text-slate-300 bg-slate-950/80 border border-slate-700 rounded-lg px-3 py-1.5">
+                        <span id="chess-captured-black">Geschlagen: –</span>
+                        <span id="chess-move-count">Züge: 0</span>
+                    </div>
+                </div>
+
+                <!-- Right Column: Move Log + Admin Cheat Panel -->
+                <div class="lg:col-span-5 flex flex-col gap-3">
+                    <!-- Schach-Admin-Panel -->
+                    <div id="chess-admin-panel" class="hidden bg-slate-950 border-2 border-purple-500/75 rounded-xl p-3 shadow-xl">
+                        <div class="flex items-center justify-between mb-2 border-b border-purple-500/30 pb-1.5">
+                            <span class="text-xs font-mono font-extrabold text-purple-300 uppercase">🛠️ Forsthaus Schach-Admin (Cheats)</span>
+                            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-purple-900 text-purple-200">UNLOCKED</span>
+                        </div>
+
+                        <div class="flex flex-col gap-2">
+                            <!-- Ultra-Cheat: Satoru Gojo -->
+                            <div class="bg-indigo-950/70 border border-cyan-400/70 rounded-xl p-2.5">
+                                <div class="flex items-center gap-2 mb-1.5">
+                                    <span class="w-10 h-10 rounded-full bg-slate-900 border-2 border-cyan-300 flex items-center justify-center overflow-hidden shrink-0">
+                                        <svg viewBox="0 0 64 64" class="w-9 h-9">
+                                            <defs>
+                                                <radialGradient id="gojoAuraPrev" cx="50%" cy="50%" r="50%">
+                                                    <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.9"/>
+                                                    <stop offset="100%" stop-color="#7c3aed" stop-opacity="0.0"/>
+                                                </radialGradient>
+                                            </defs>
+                                            <circle cx="32" cy="32" r="30" fill="url(#gojoAuraPrev)"/>
+                                            <path d="M16 58 C16 45 22 41 32 41 C42 41 48 45 48 58 Z" fill="#0f172a"/>
+                                            <path d="M22 44 L32 50 L42 44 L42 54 L22 54 Z" fill="#1e293b"/>
+                                            <ellipse cx="32" cy="31" rx="13" ry="14" fill="#fde7d9"/>
+                                            <path d="M14 27 L10 15 L20 20 L21 7 L29 16 L34 5 L38 16 L47 8 L45 20 L55 17 L49 28 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+                                            <rect x="18" y="25" width="28" height="9" rx="2.5" fill="#09090b"/>
+                                            <circle cx="38" cy="29.5" r="3.4" fill="#22d3ee"/>
+                                            <circle cx="38" cy="29.5" r="1.5" fill="#ecfeff"/>
+                                            <path d="M28 38 Q32 41 36 38" stroke="#92400e" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+                                        </svg>
+                                    </span>
+                                    <div>
+                                        <div class="text-xs font-extrabold text-cyan-200">♾️ Figur „Gojo“ (KEIN LIMIT!)</div>
+                                        <div class="text-[10px] text-cyan-100/85">Unbegrenzt viele Gojos platzieren! Mehr Gojos = größeres Blau/Rot &amp; mehr Reihen bei Hollow Nuke!</div>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <button type="button" onclick="chessEnterMode('placeGojo')" class="px-2.5 py-1.5 bg-cyan-600/85 hover:bg-cyan-500 text-white border border-cyan-300 text-[11px] font-extrabold cursor-pointer">♾️ Gojo Feld wählen</button>
+                                    <button type="button" onclick="chessQuickSpawnGojo()" class="px-2.5 py-1.5 bg-purple-600/85 hover:bg-purple-500 text-white border border-purple-300 text-[11px] font-extrabold cursor-pointer">⚡ Gojo sofort einsetzen</button>
+                                </div>
+                            </div>
+
+                            <!-- Ultra-Cheat: Wöwi -->
+                            <div class="bg-amber-950/60 border border-yellow-300/70 rounded-xl p-2">
+                                <div class="flex items-center gap-2 mb-1.5">
+                                    <span class="w-9 h-9 rounded-full bg-slate-900 border-2 border-yellow-300 flex items-center justify-center overflow-hidden shrink-0">
+                                        <svg viewBox="0 0 64 64" class="w-8 h-8">
+                                            <circle cx="32" cy="32" r="30" fill="#1e1b4b"/>
+                                            <path d="M15 58 C15 44 22 40 32 40 C42 40 49 44 49 58 Z" fill="#0f172a" stroke="#facc15" stroke-width="1.5"/>
+                                            <ellipse cx="32" cy="31" rx="13" ry="14" fill="#fde7d9"/>
+                                            <path d="M13 26 L10 13 L21 18 L24 6 L32 15 L40 6 L43 18 L54 13 L51 26 Z" fill="#fef08a" stroke="#38bdf8" stroke-width="1"/>
+                                            <circle cx="27" cy="29.5" r="3.2" fill="#22d3ee"/>
+                                            <circle cx="37" cy="29.5" r="3.2" fill="#facc15"/>
+                                            <path d="M27 38 Q32 41 37 38" stroke="#92400e" stroke-width="1.6" fill="none"/>
+                                        </svg>
+                                    </span>
+                                    <div>
+                                        <div class="text-xs font-extrabold text-yellow-200">🪞 Figur „Wöwi“ (Kopierer + Gojo-Kräfte!)</div>
+                                        <div class="text-[10px] text-amber-100/85">Kann alles nachmachen, was er sieht (Figuren kopieren!) + volle Gojo-Infinity &amp; verstärkt Blau/Rot/Hollow Nuke!</div>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <button type="button" onclick="chessEnterMode('placeWoewi')" class="px-2.5 py-1.5 bg-amber-500/90 hover:bg-amber-400 text-slate-950 border border-yellow-200 text-[11px] font-extrabold cursor-pointer">🪞 Wöwi Feld wählen</button>
+                                    <button type="button" onclick="chessQuickSpawnPiece('W')" class="px-2.5 py-1.5 bg-yellow-700/90 hover:bg-yellow-600 text-white border border-yellow-300 text-[11px] font-extrabold cursor-pointer">⚡ Wöwi sofort</button>
+                                </div>
+                            </div>
+
+                            <!-- Weitere Anime-Helden -->
+                            <div class="bg-slate-900/90 border border-fuchsia-400/60 rounded-xl p-2">
+                                <div class="text-[11px] font-extrabold text-fuchsia-200 mb-1.5">🌟 Anime-Helden (kein Limit!)</div>
+                                <div class="grid grid-cols-3 gap-1">
+                                    <button type="button" onclick="chessQuickSpawnPiece('U')" class="px-1.5 py-1.5 bg-orange-600/85 hover:bg-orange-500 text-white border border-yellow-300/70 text-[10px] font-extrabold cursor-pointer">⚡ Goku</button>
+                                    <button type="button" onclick="chessQuickSpawnPiece('A')" class="px-1.5 py-1.5 bg-yellow-600/90 hover:bg-yellow-500 text-slate-950 border border-yellow-200 text-[10px] font-extrabold cursor-pointer">🍥 Naruto</button>
+                                    <button type="button" onclick="chessQuickSpawnPiece('L')" class="px-1.5 py-1.5 bg-red-600/85 hover:bg-red-500 text-white border border-rose-200 text-[10px] font-extrabold cursor-pointer">👒 Luffy</button>
+                                    <button type="button" onclick="chessEnterMode('placeGoku')" class="px-1.5 py-1 bg-slate-800 hover:bg-slate-700 text-orange-200 border border-orange-400/50 text-[9px] font-bold cursor-pointer">Feld wählen</button>
+                                    <button type="button" onclick="chessEnterMode('placeNaruto')" class="px-1.5 py-1 bg-slate-800 hover:bg-slate-700 text-yellow-200 border border-yellow-400/50 text-[9px] font-bold cursor-pointer">Feld wählen</button>
+                                    <button type="button" onclick="chessEnterMode('placeLuffy')" class="px-1.5 py-1 bg-slate-800 hover:bg-slate-700 text-rose-200 border border-rose-400/50 text-[9px] font-bold cursor-pointer">Feld wählen</button>
+                                </div>
+                            </div>
+
+                            <!-- Cheat 1: Dotter der Otter -->
+                            <div class="bg-amber-950/50 border border-amber-500/50 rounded-xl p-2">
+                                <div class="text-xs font-bold text-amber-200 mb-1">🦦 Figur „Dotter der Otter“ (Dame + Springer + Sprung!)</div>
+                                <div class="text-[10px] text-amber-100/80 mb-1.5">Bewegt sich wie eine Dame ODER wie ein Pferd – und springt über ALLE Figuren hinweg!</div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <button type="button" onclick="chessEnterMode('placeDotter')" class="px-2.5 py-1.5 bg-amber-500/90 hover:bg-amber-400 text-slate-950 border border-amber-200 text-[11px] font-extrabold cursor-pointer">🦦 Feld wählen &amp; setzen</button>
+                                    <button type="button" onclick="chessQuickSpawnDotter()" class="px-2.5 py-1.5 bg-amber-700/90 hover:bg-amber-600 text-white border border-amber-400 text-[11px] font-bold cursor-pointer">⚡ Sofort einsetzen</button>
+                                </div>
+                            </div>
+
+                            <!-- Cheat 2: Springende Bauern -->
+                            <button type="button" id="cheat-btn-pawnjump" onclick="chessToggleCheat('pawnJump')" class="w-full text-left px-3 py-2 bg-slate-800/85 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200 flex items-center justify-between cursor-pointer transition">
+                                <span>♟️ Springende Bauern (über Figuren hüpfen)</span>
+                                <span id="cheat-state-pawnjump" class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-slate-950 text-slate-400">AUS</span>
+                            </button>
+
+                            <!-- Cheat 3: Doppelzug -->
+                            <button type="button" id="cheat-btn-doublemove" onclick="chessToggleCheat('doubleMove')" class="w-full text-left px-3 py-2 bg-slate-800/85 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200 flex items-center justify-between cursor-pointer transition">
+                                <span>⚡ Doppelzug (2 Züge pro Runde!)</span>
+                                <span id="cheat-state-doublemove" class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-slate-950 text-slate-400">AUS</span>
+                            </button>
+
+                            <!-- Cheat 4: KI schwächen -->
+                            <button type="button" id="cheat-btn-dumbai" onclick="chessToggleCheat('dumbAI')" class="w-full text-left px-3 py-2 bg-slate-800/85 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200 flex items-center justify-between cursor-pointer transition">
+                                <span>🤪 KI schwächen / verdummen (sogar Stockfish 19!)</span>
+                                <span id="cheat-state-dumbai" class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-slate-950 text-slate-400">AUS</span>
+                            </button>
+
+                            <!-- Extra Cheats -->
+                            <div class="pt-1 border-t border-slate-800 text-[10px] font-mono text-purple-300 font-bold uppercase">✨ Ultra- &amp; Extra-Cheats</div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                <button type="button" onclick="chessResetGojoCooldowns()" class="px-2.5 py-2 bg-cyan-700/85 hover:bg-cyan-600 text-white border border-cyan-300/60 text-[11px] font-bold text-left cursor-pointer">🔋 Alle Helden aufladen</button>
+                                <button type="button" onclick="chessBossUltraPack()" class="px-2.5 py-2 bg-purple-700/90 hover:bg-purple-600 text-white border border-purple-300/70 text-[11px] font-bold text-left cursor-pointer">🔥 Boss-Ultra-Start</button>
+                                <button type="button" onclick="chessPromoteAllPawns()" class="px-2.5 py-2 bg-yellow-700/90 hover:bg-yellow-600 text-white border border-yellow-300/60 text-[11px] font-bold text-left cursor-pointer">👑 Bauern → Damen</button>
+                                <button type="button" onclick="chessActivateShield()" class="px-2.5 py-2 bg-sky-700/90 hover:bg-sky-600 text-white border border-sky-300/60 text-[11px] font-bold text-left cursor-pointer">🛡️ Gold-Schutzschild</button>
+                                <button type="button" onclick="chessFreezeAI()" class="px-2.5 py-2 bg-cyan-800/90 hover:bg-cyan-700 text-white border border-cyan-300/60 text-[11px] font-bold text-left cursor-pointer">❄️ Gegner einfrieren</button>
+                                <button type="button" onclick="chessEnterMode('convert')" class="px-2.5 py-2 bg-emerald-700/90 hover:bg-emerald-600 text-white border border-emerald-300/60 text-[11px] font-bold text-left cursor-pointer">🧲 Figuren-Bekehrer</button>
+                                <button type="button" onclick="chessEnterMode('zap')" class="sm:col-span-2 px-2.5 py-2 bg-rose-700/90 hover:bg-rose-600 text-white border border-rose-300/60 text-[11px] font-bold text-left cursor-pointer">💥 Blitzschlag (gegnerische Figur wegblitzen)</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Legende & Zugverlauf -->
+                    <div class="bg-slate-950/80 border border-slate-700 rounded-xl p-3">
+                        <div class="text-xs font-mono font-bold text-slate-300 mb-1.5">📖 Legende</div>
+                        <div class="flex flex-wrap gap-2 text-[11px] text-slate-300 mb-2">
+                            <span class="px-2 py-0.5 rounded-full bg-emerald-900 border border-emerald-500/60">● Zug</span>
+                            <span class="px-2 py-0.5 rounded-full bg-rose-900 border border-rose-500/60">● Schlagen</span>
+                            <span class="px-2 py-0.5 rounded-full bg-cyan-900 border border-cyan-400/70">● Spezial-Sprung</span>
+                            <span class="px-2 py-0.5 rounded-full bg-amber-900 border border-amber-400/70">🦦 Dotter</span>
+                            <span class="px-2 py-0.5 rounded-full bg-indigo-900 border border-cyan-400/70">♾️ Gojo</span>
+                            <span class="px-2 py-0.5 rounded-full bg-amber-950 border border-yellow-300/70">🪞 Wöwi</span>
+                            <span class="px-2 py-0.5 rounded-full bg-fuchsia-950 border border-fuchsia-400/70">🌟 Anime</span>
+                        </div>
+                        <div class="text-xs font-mono font-bold text-slate-300 mb-1">📜 Zugverlauf</div>
+                        <div id="chess-move-log" class="max-h-36 overflow-y-auto text-[11px] font-mono text-slate-300 bg-slate-900 rounded-lg p-2 border border-slate-800">Noch keine Züge.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="./bus-chess.js"></script>
 </body>
 </html>
