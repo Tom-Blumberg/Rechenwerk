@@ -104,6 +104,7 @@
         coinCount: 0,
         traffic: [],
         barrier630: null,
+        skyDome: null,
         transferWarningCooldown: 0,
         honkCooldown: 0,
         honkOsc: null
@@ -206,6 +207,135 @@
         }
     }
 
+    function createBusSkyTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 256;
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, 0, 256);
+        g.addColorStop(0.0, '#0369a1');
+        g.addColorStop(0.32, '#0284c7');
+        g.addColorStop(0.55, '#38bdf8');
+        g.addColorStop(0.76, '#bae6fd');
+        g.addColorStop(0.92, '#e0f2fe');
+        g.addColorStop(1.0, '#dbeafe');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 512, 256);
+        // Sanfter Sonnenschein am Horizont
+        const sun = ctx.createRadialGradient(350, 148, 8, 350, 148, 120);
+        sun.addColorStop(0.0, 'rgba(255,251,235,0.95)');
+        sun.addColorStop(0.25, 'rgba(254,243,199,0.45)');
+        sun.addColorStop(1.0, 'rgba(254,243,199,0.0)');
+        ctx.fillStyle = sun;
+        ctx.fillRect(0, 0, 512, 256);
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+    }
+
+    function createAsphaltTexture(repeatY) {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 512;
+        const ctx = c.getContext('2d');
+        // Grund-Asphalt
+        ctx.fillStyle = '#2d333b';
+        ctx.fillRect(0, 0, 512, 512);
+        // Reifenspuren in den 3 Fahrspuren
+        ctx.fillStyle = 'rgba(17,24,39,0.28)';
+        for (const lx of [92, 132, 236, 276, 380, 420]) {
+            ctx.fillRect(lx - 10, 0, 20, 512);
+        }
+        // Feines Asphalt-Korn
+        for (let i = 0; i < 6500; i++) {
+            const x = Math.random() * 512;
+            const y = Math.random() * 512;
+            const v = 30 + Math.floor(Math.random() * 48);
+            ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+            ctx.fillRect(x, y, 2, 2);
+        }
+        // Leichte Teerflicken / Ausbesserungen
+        ctx.fillStyle = 'rgba(15,23,42,0.22)';
+        ctx.fillRect(45, 110, 32, 68);
+        ctx.fillRect(390, 310, 28, 54);
+        // Weiße feste Seitenlinien (Schulter)
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(14, 0, 10, 512);
+        ctx.fillRect(488, 0, 10, 512);
+        // Gestrichelte weiße Fahrspur-Trennungen
+        ctx.fillStyle = '#f8fafc';
+        for (const mx of [174, 332]) {
+            for (let y = 0; y < 512; y += 128) {
+                ctx.fillRect(mx, y + 18, 7, 74);
+            }
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1, repeatY);
+        tex.anisotropy = 8;
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+    }
+
+    function createSidewalkTexture(repeatY) {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#9ca3af';
+        ctx.fillRect(0, 0, 256, 256);
+        const bw = 32, bh = 32;
+        for (let r = 0; r < 8; r++) {
+            for (let col = 0; col < 8; col++) {
+                const off = (r % 2) * (bw / 2);
+                const tone = 148 + ((r * 17 + col * 31) % 28);
+                ctx.fillStyle = `rgb(${tone},${tone - 2},${tone - 5})`;
+                ctx.fillRect((col * bw + off) % 256 + 1, r * bh + 1, bw - 2, bh - 2);
+            }
+        }
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(0, 0, 256, 4);
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1, repeatY);
+        tex.anisotropy = 4;
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+    }
+
+    function createBergischGrassTexture(repeatX, repeatY) {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#2d5a27';
+        ctx.fillRect(0, 0, 512, 512);
+        // Natürliche Wiesen-Flecken & Moos
+        const shades = ['#244a20', '#35682d', '#3e7430', '#4a7c32', '#2b5425'];
+        for (let i = 0; i < 1600; i++) {
+            ctx.fillStyle = shades[i % shades.length];
+            const x = Math.random() * 512;
+            const y = Math.random() * 512;
+            const r = 4 + Math.random() * 14;
+            ctx.globalAlpha = 0.28;
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        // Feine Grashalme & kleine Wildblumen
+        ctx.globalAlpha = 0.7;
+        for (let i = 0; i < 220; i++) {
+            ctx.fillStyle = i % 3 === 0 ? '#fef08a' : (i % 3 === 1 ? '#f8fafc' : '#86efac');
+            ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+        }
+        ctx.globalAlpha = 1.0;
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repeatX, repeatY);
+        tex.anisotropy = 4;
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+    }
+
     function initBus3D() {
         if (Bus3D.initialized) return;
         const vp = el('bus-3d-viewport');
@@ -213,143 +343,348 @@
 
         Bus3D.initialized = true;
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x7dd3fc);
-        scene.fog = new THREE.FogExp2(0x93c5fd, 0.0055);
+        scene.background = new THREE.Color(0x93c5fd);
+        scene.fog = new THREE.FogExp2(0xc7e2f7, 0.0038);
         Bus3D.scene = scene;
 
         const w = vp.clientWidth || 880;
         const h = vp.clientHeight || 280;
-        const camera = new THREE.PerspectiveCamera(58, w / h, 0.2, 420);
+        const camera = new THREE.PerspectiveCamera(58, w / h, 0.2, 480);
         Bus3D.camera = camera;
 
         const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
         renderer.setSize(w, h);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.06;
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         vp.insertBefore(renderer.domElement, vp.firstChild);
         Bus3D.renderer = renderer;
 
-        // Licht
-        const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e3a1e, 0.85);
+        // Sky-Dome (folgt dem Bus in stepBus3D für nahtlosen Horizont!)
+        const skyDome = new THREE.Mesh(
+            new THREE.SphereGeometry(340, 24, 16),
+            new THREE.MeshBasicMaterial({ map: createBusSkyTexture(), side: THREE.BackSide, fog: false })
+        );
+        scene.add(skyDome);
+        Bus3D.skyDome = skyDome;
+
+        // Warmes Bergisches Sonnenlicht + Himmel-/Wiesen-Umgebungslicht
+        const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x2e5a27, 0.85);
         scene.add(hemi);
-        const sun = new THREE.DirectionalLight(0xfffbeb, 0.95);
-        sun.position.set(45, 70, 30);
+        const sun = new THREE.DirectionalLight(0xfff7ed, 1.1);
+        sun.position.set(55, 85, 40);
         sun.castShadow = true;
         scene.add(sun);
 
         const maxZ = BUS_STOPS.length * STOP_SPACING + 90;
+        const totalLen = maxZ + 80;
         const midZ = -maxZ * 0.45;
 
-        // Bergisches Grasland
+        // 18 weiße Wolken über dem Bergischen Land
+        const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, transparent: true, opacity: 0.88, fog: false });
+        for (let i = 0; i < 18; i++) {
+            const cg = new THREE.Group();
+            const sideOff = (i % 2 === 0 ? -1 : 1) * (18 + (i * 19) % 75);
+            cg.position.set(sideOff, 42 + (i % 4) * 5.2, 40 - i * ((maxZ + 60) / 18));
+            for (let p = 0; p < 4; p++) {
+                const puff = new THREE.Mesh(new THREE.SphereGeometry(4.2 + (p % 2) * 1.8, 10, 8), cloudMat);
+                puff.scale.set(1.6, 0.55, 1.0);
+                puff.position.set((p - 1.5) * 4.4, (p % 2) * 0.9, (p % 2 - 0.5) * 1.6);
+                cg.add(puff);
+            }
+            scene.add(cg);
+        }
+
+        // Bergisches Grasland mit prozeduraler Wiesen-Textur
         const ground = new THREE.Mesh(
-            new THREE.PlaneGeometry(340, maxZ + 180),
-            new THREE.MeshStandardMaterial({ color: 0x2e6f40, roughness: 0.95 })
+            new THREE.PlaneGeometry(380, maxZ + 220),
+            new THREE.MeshStandardMaterial({ map: createBergischGrassTexture(28, 72), roughness: 0.96 })
         );
         ground.rotation.x = -Math.PI / 2;
         ground.position.set(0, -0.05, midZ);
         ground.receiveShadow = true;
         scene.add(ground);
 
-        // Asphalt-Straße (Breite 11m: x -5.5..+5.5)
+        // Realistische Asphalt-Straße mit Körnung, Reifenspuren & Markierungen
         const road = new THREE.Mesh(
-            new THREE.PlaneGeometry(11.4, maxZ + 80),
-            new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.86 })
+            new THREE.PlaneGeometry(11.4, totalLen),
+            new THREE.MeshStandardMaterial({ map: createAsphaltTexture(Math.round(totalLen / 18)), roughness: 0.84 })
         );
         road.rotation.x = -Math.PI / 2;
         road.position.set(0, 0.0, midZ);
         road.receiveShadow = true;
         scene.add(road);
 
-        // Gehwege & Bordsteine
-        const walkMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.88 });
-        for (const sx of [-6.9, 6.9]) {
-            const walk = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.18, maxZ + 80), walkMat);
+        // Gepflasterte Gehwege & Granit-Bordsteine
+        const walkTex = createSidewalkTexture(Math.round(totalLen / 5.5));
+        const walkMat = new THREE.MeshStandardMaterial({ map: walkTex, roughness: 0.88 });
+        const curbMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.82 });
+        for (const sx of [-6.95, 6.95]) {
+            const walk = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.18, totalLen), walkMat);
             walk.position.set(sx, 0.09, midZ);
+            walk.receiveShadow = true;
             scene.add(walk);
+            const curb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, totalLen), curbMat);
+            curb.position.set(sx > 0 ? 5.72 : -5.72, 0.11, midZ);
+            scene.add(curb);
         }
 
-        // Gestrichelte weiße Fahrbahnmarkierungen + gelbe Randlinien
-        const dashMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
-        const edgeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-        for (const ex of [-5.25, 5.25]) {
-            const line = new THREE.Mesh(new THREE.PlaneGeometry(0.18, maxZ + 80), edgeMat);
-            line.rotation.x = -Math.PI / 2;
-            line.position.set(ex, 0.02, midZ);
-            scene.add(line);
-        }
-        for (let z = 30; z >= -maxZ; z -= 10) {
-            for (const lx of [-1.8, 1.8]) {
-                const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 4.4), dashMat);
-                dash.rotation.x = -Math.PI / 2;
-                dash.position.set(lx, 0.02, z);
-                scene.add(dash);
+        // Silberne Metall-Leitplanken an Überlandabschnitten
+        const railMetalMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.65, roughness: 0.35 });
+        const railPostMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.5 });
+        for (let z = -30; z >= -maxZ + 60; z -= 80) {
+            const segIdx = Math.round(-z / 80);
+            if (segIdx % 2 === 1) continue;
+            for (const side of [-1, 1]) {
+                const beam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 34), railMetalMat);
+                beam.position.set(side * 8.35, 0.68, z - 28);
+                scene.add(beam);
+                for (let pz = z - 44; pz <= z - 12; pz += 6) {
+                    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.82, 0.12), railPostMat);
+                    post.position.set(side * 8.35, 0.41, pz);
+                    scene.add(post);
+                }
             }
         }
 
-        // Bergische Hügel & Bäume & Laternen
-        const hillMat = new THREE.MeshStandardMaterial({ color: 0x1e5631, roughness: 0.96 });
-        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
-        const crownMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.82 });
+        // Realistische mehrteilige Bäume (Fichten/Tannen & Laubbäume) + Büsche + Bergische Hügel + Fachwerkhäuser
+        const hillMats = [
+            new THREE.MeshStandardMaterial({ color: 0x1e4620, roughness: 0.96 }),
+            new THREE.MeshStandardMaterial({ color: 0x2d5a27, roughness: 0.96 }),
+            new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.96 })
+        ];
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.92 });
+        const pineMats = [
+            new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.88 }),
+            new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.86 }),
+            new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.84 })
+        ];
+        const leafMats = [
+            new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85 }),
+            new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.82 }),
+            new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.86 })
+        ];
         const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 });
         const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const whiteWallMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.82 });
+        const timberMat = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.85 });
+        const slateRoofMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72 });
+        const shutterMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.6 });
+        const winGlowMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const chimneyMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.88 });
 
-        for (let z = 10; z >= -maxZ + 40; z -= 26) {
+        const addRealisticPine = (tx, tz, sc = 1.0) => {
+            const g = new THREE.Group();
+            g.position.set(tx, 0, tz);
+            g.scale.setScalar(sc);
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, 2.2, 8), trunkMat);
+            trunk.position.y = 1.1;
+            trunk.castShadow = true;
+            g.add(trunk);
+            const tiers = [[2.1, 2.8, 2.6], [1.7, 2.5, 4.1], [1.3, 2.2, 5.4], [0.85, 1.9, 6.6]];
+            tiers.forEach(([r, h, y], idx) => {
+                const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), pineMats[idx % pineMats.length]);
+                cone.position.y = y;
+                cone.rotation.y = idx * 0.55;
+                cone.castShadow = true;
+                g.add(cone);
+            });
+            scene.add(g);
+        };
+
+        const addRealisticDeciduousTree = (tx, tz, sc = 1.0) => {
+            const g = new THREE.Group();
+            g.position.set(tx, 0, tz);
+            g.scale.setScalar(sc);
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.36, 3.0, 8), trunkMat);
+            trunk.position.y = 1.5;
+            trunk.castShadow = true;
+            g.add(trunk);
+            const puffs = [
+                [0, 4.2, 0, 1.85], [-1.1, 3.8, 0.6, 1.35], [1.15, 3.9, -0.5, 1.4],
+                [0.4, 4.8, 0.85, 1.25], [-0.55, 4.9, -0.8, 1.2], [0.0, 5.3, 0.0, 1.1]
+            ];
+            puffs.forEach(([px, py, pz, pr], idx) => {
+                const cluster = new THREE.Mesh(new THREE.IcosahedronGeometry(pr, 1), leafMats[idx % leafMats.length]);
+                cluster.position.set(px, py, pz);
+                cluster.castShadow = true;
+                g.add(cluster);
+            });
+            scene.add(g);
+        };
+
+        const addBush = (bx, bz, sc = 1.0) => {
+            const bg = new THREE.Group();
+            bg.position.set(bx, 0, bz);
+            bg.scale.setScalar(sc);
+            for (const [ox, oy, oz, r] of [[0, 0.48, 0, 0.68], [0.48, 0.38, 0.18, 0.5], [-0.45, 0.36, -0.15, 0.48]]) {
+                const s = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), leafMats[Math.abs(Math.round(bx + ox)) % leafMats.length]);
+                s.position.set(ox, oy, oz);
+                bg.add(s);
+            }
+            scene.add(bg);
+        };
+
+        const addBergischHouse = (hx, hz, w, h, d, rotY = 0) => {
+            const hg = new THREE.Group();
+            hg.position.set(hx, 0, hz);
+            hg.rotation.y = rotY;
+            const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), whiteWallMat);
+            body.position.y = h * 0.5;
+            body.castShadow = true;
+            body.receiveShadow = true;
+            hg.add(body);
+            // Schiefer-Satteldach
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, 3.0, 4), slateRoofMat);
+            roof.position.y = h + 1.5;
+            roof.rotation.y = Math.PI * 0.25;
+            hg.add(roof);
+            // Schornstein
+            const chim = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.8, 0.65), chimneyMat);
+            chim.position.set(w * 0.22, h + 1.9, -d * 0.15);
+            hg.add(chim);
+            // Fachwerk-Balken
+            for (const by of [h * 0.33, h * 0.66, h - 0.14]) {
+                const bar = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.2, d + 0.1), timberMat);
+                bar.position.y = by;
+                hg.add(bar);
+            }
+            for (const bx of [-w * 0.48, 0, w * 0.48]) {
+                const vert = new THREE.Mesh(new THREE.BoxGeometry(0.2, h, d + 0.1), timberMat);
+                vert.position.set(bx, h * 0.5, 0);
+                hg.add(vert);
+            }
+            // Fenster mit grünen bergischen Schlagläden
+            for (const fx of [-w * 0.28, w * 0.28]) {
+                for (const fy of [h * 0.28, h * 0.62]) {
+                    const shut = new THREE.Mesh(new THREE.BoxGeometry(1.38, 1.12, 0.08), shutterMat);
+                    shut.position.set(fx, fy, d * 0.5 + 0.03);
+                    hg.add(shut);
+                    const win = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.98, 0.12), winGlowMat);
+                    win.position.set(fx, fy, d * 0.5 + 0.06);
+                    hg.add(win);
+                }
+            }
+            scene.add(hg);
+        };
+
+        // Bäume, Büsche, Fachwerkhäuser, Hügel & Laternen entlang der gesamten 630→646 Strecke
+        for (let z = 14; z >= -maxZ + 32; z -= 14) {
+            const stopNear = Math.abs((-z) % STOP_SPACING) < 10;
+            const prog = -z / maxZ; // 0 = CFG, 1 = Forsthaus
+            const forestHeavy = prog > 0.58; // Lichtscheid / Toelleturm / Forsthaus dichter Nadelwald!
             for (const side of [-1, 1]) {
-                // Baum
-                const tx = side * (9.5 + (Math.abs(z) % 7));
-                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 2.8, 7), trunkMat);
-                trunk.position.set(tx, 1.4, z);
-                const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.2, 0), crownMat);
-                crown.position.set(tx, 4.2, z);
-                scene.add(trunk, crown);
+                const hash = Math.abs(Math.sin(z * 0.17 + side * 2.3));
+                const tx = side * (10.2 + hash * 6.5);
+                if (stopNear && side === 1 && Math.abs(tx) < 13) {
+                    // Bush behind shelter instead of blocking sign
+                    addBush(side * 12.2, z + 3, 1.0);
+                } else if (forestHeavy || hash > 0.52) {
+                    addRealisticPine(tx, z, 0.85 + (hash * 0.55));
+                } else {
+                    addRealisticDeciduousTree(tx, z, 0.88 + (hash * 0.35));
+                }
+                // Zweite Baumreihe weiter draußen für echten Waldeffekt
+                if (forestHeavy || Math.abs(z) % 28 === 0) {
+                    addRealisticPine(side * (19.5 + hash * 9), z - 5, 1.05 + hash * 0.5);
+                }
+                // Niedrige Sträucher am Straßenrand
+                if (!stopNear && Math.abs(z) % 28 === 14) {
+                    addBush(side * 9.0, z + 4, 0.9 + hash * 0.3);
+                }
 
-                // Hügel weiter außen
-                if (Math.abs(z) % 52 === 0 || Math.abs(z) % 52 === 26) {
-                    const hill = new THREE.Mesh(new THREE.SphereGeometry(22, 10, 8), hillMat);
-                    hill.scale.set(1.2, 0.48, 1.6);
-                    hill.position.set(side * 46, -2.5, z);
+                // Bergische Fachwerkhäuser in den Wohngebieten (Taunusweg, Hahnerberg, Kapellen, Parkstraße)
+                const houseZone = (z < -65 && z > -210) || (z < -430 && z > -530) || (z < -605 && z > -675);
+                if (houseZone && !stopNear && Math.abs(z) % 42 === 0) {
+                    const hx = side * 17.5;
+                    const rotY = side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+                    addBergischHouse(hx, z, 7.2 + (hash * 2.2), 5.6 + (hash * 1.4), 5.4, rotY);
+                }
+
+                // Mehrschichtige rollende Bergische Hügel im Hintergrund
+                if (Math.abs(z) % 56 === 0) {
+                    const hill = new THREE.Mesh(
+                        new THREE.SphereGeometry(28 + hash * 12, 12, 9),
+                        hillMats[Math.abs(Math.round(z)) % hillMats.length]
+                    );
+                    hill.scale.set(1.3, 0.42 + hash * 0.16, 1.75);
+                    hill.position.set(side * (56 + hash * 16), -3.5, z);
                     scene.add(hill);
                 }
-                // Laterne
-                const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6.2, 6), poleMat);
-                lp.position.set(side * 6.4, 3.1, z + 6);
-                const lb = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.16, 0.35), bulbMat);
-                lb.position.set(side * 5.8, 6.2, z + 6);
-                scene.add(lp, lb);
+
+                // Straßenlaternen (alle 28m)
+                if (Math.abs(z) % 28 === 0) {
+                    const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 6.4, 7), poleMat);
+                    lp.position.set(side * 6.45, 3.2, z + 4);
+                    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.12, 0.14), poleMat);
+                    arm.position.set(side * 5.9, 6.35, z + 4);
+                    const lb = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.12, 0.3), bulbMat);
+                    lb.position.set(side * 5.65, 6.26, z + 4);
+                    scene.add(lp, arm, lb);
+                }
             }
         }
 
-        // Alle 12 Wuppertaler Haltestellen + 3D-Wahrzeichen!
+        // Alle 12 Wuppertaler Haltestellen + Zebrastreifen + Haltebuchten + detaillierte 3D-Wahrzeichen!
         const greenMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.4 });
         const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 });
-        const shelterGlass = new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42 });
+        const shelterGlass = new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.38, roughness: 0.15 });
+        const bayMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.9 });
+        const stripeMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+        const benchWoodMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.78 });
 
         BUS_STOPS.forEach((st, idx) => {
             const sz = -idx * STOP_SPACING;
+            // Rötliche Pflaster-Haltebucht rechts am Straßenrand
+            const bay = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 15.0), bayMat);
+            bay.rotation.x = -Math.PI / 2;
+            bay.position.set(3.85, 0.015, sz);
+            scene.add(bay);
+
+            // Zebrastreifen (Crosswalk) hinter jeder Haltestelle
+            for (let sx = -4.6; sx <= 4.6; sx += 1.15) {
+                const zb = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 2.8), stripeMat);
+                zb.rotation.x = -Math.PI / 2;
+                zb.position.set(sx, 0.02, sz - 9.8);
+                scene.add(zb);
+            }
+
             // Leuchtende Haltezone rechts auf dem Asphalt
             const zoneCol = st.type === 'transfer' ? 0xf59e0b : (st.type === 'chess' ? 0x22c55e : 0x38bdf8);
             const zone = new THREE.Mesh(
                 new THREE.PlaneGeometry(4.2, 13.5),
-                new THREE.MeshBasicMaterial({ color: zoneCol, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
+                new THREE.MeshBasicMaterial({ color: zoneCol, transparent: true, opacity: 0.3, side: THREE.DoubleSide })
             );
             zone.rotation.x = -Math.PI / 2;
-            zone.position.set(3.2, 0.03, sz);
+            zone.position.set(3.2, 0.028, sz);
             scene.add(zone);
 
-            // Haltestellen-Häuschen & klassisches H-Schild rechts
-            const shRoof = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.2, 6.5), new THREE.MeshStandardMaterial({ color: zoneCol, roughness: 0.35 }));
-            shRoof.position.set(7.4, 2.9, sz);
-            const shBack = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.7, 6.3), shelterGlass);
-            shBack.position.set(8.4, 1.45, sz);
+            // Detailliertes Wartehäuschen mit Stahlrahmen, Glaswänden, Sitzbank & Fahrplan
+            const shRoof = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.18, 6.8), new THREE.MeshStandardMaterial({ color: zoneCol, roughness: 0.35, metalness: 0.3 }));
+            shRoof.position.set(7.45, 2.95, sz);
+            const shBack = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.75, 6.4), shelterGlass);
+            shBack.position.set(8.6, 1.48, sz);
+            const shSideN = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.75, 0.12), shelterGlass);
+            shSideN.position.set(7.55, 1.48, sz - 3.2);
+            const shBench = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.1, 3.8), benchWoodMat);
+            shBench.position.set(8.15, 0.52, sz);
+            const timetable = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.15, 0.85), winGlowMat);
+            timetable.position.set(8.5, 1.65, sz + 2.2);
+            for (const pz of [sz - 3.2, sz, sz + 3.2]) {
+                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.95, 8), poleMat);
+                post.position.set(8.6, 1.48, pz);
+                scene.add(post);
+            }
             const hPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.6, 8), poleMat);
             hPole.position.set(6.2, 1.8, sz + 4.2);
             const hRing = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.14, 16), greenMat);
             hRing.rotation.x = Math.PI / 2; hRing.position.set(6.2, 3.6, sz + 4.2);
             const hCore = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.17, 16), yellowMat);
             hCore.rotation.x = Math.PI / 2; hCore.position.set(6.2, 3.6, sz + 4.2);
-            scene.add(shRoof, shBack, hPole, hRing, hCore);
+            scene.add(shRoof, shBack, shSideN, shBench, timetable, hPole, hRing, hCore);
 
             // Lesbares Haltestellenschild über der rechten Spur
             const signTex = createRoadBadge(
@@ -363,37 +698,47 @@
             signBoard.position.set(6.8, 5.2, sz + 4.2);
             scene.add(signBoard);
 
-            // Wahrzeichen pro besonderer Haltestelle
+            // Aufgewertete Wahrzeichen pro besonderer Haltestelle
             if (st.landmark === 'cfg') {
-                const cfgBox = new THREE.Mesh(new THREE.BoxGeometry(18, 9.5, 9), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.8 }));
-                cfgBox.position.set(-16.5, 4.75, sz - 3);
-                const stripe = new THREE.Mesh(new THREE.BoxGeometry(18.4, 0.65, 9.4), yellowMat);
-                stripe.position.set(-16.5, 4.2, sz - 3);
-                scene.add(cfgBox, stripe);
+                const cfgBox = new THREE.Mesh(new THREE.BoxGeometry(18, 9.8, 9.5), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.78 }));
+                cfgBox.position.set(-17.5, 4.9, sz - 3);
+                const stripe = new THREE.Mesh(new THREE.BoxGeometry(18.4, 0.65, 9.9), yellowMat);
+                stripe.position.set(-17.5, 4.2, sz - 3);
+                const winBand1 = new THREE.Mesh(new THREE.BoxGeometry(18.2, 1.5, 9.7), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.25, metalness: 0.4 }));
+                winBand1.position.set(-17.5, 2.5, sz - 3);
+                const winBand2 = winBand1.clone();
+                winBand2.position.y = 6.2;
+                scene.add(cfgBox, stripe, winBand1, winBand2);
             } else if (st.landmark === 'watertower') {
-                const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.8, 22, 14), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 }));
-                shaft.position.set(-19, 11, sz);
-                const tank = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 4.8, 7.5, 16), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 }));
-                tank.position.set(-19, 24, sz);
-                const band = new THREE.Mesh(new THREE.CylinderGeometry(5.72, 5.72, 1.2, 16), new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
-                band.position.set(-19, 24.5, sz);
-                scene.add(shaft, tank, band);
+                const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 3.0, 22, 16), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.78 }));
+                shaft.position.set(-20, 11, sz);
+                const tank = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 4.9, 7.8, 20), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45 }));
+                tank.position.set(-20, 24.2, sz);
+                const band = new THREE.Mesh(new THREE.CylinderGeometry(5.92, 5.92, 1.25, 20), new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
+                band.position.set(-20, 24.6, sz);
+                const rim = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, 0.55, 20), poleMat);
+                rim.position.set(-20, 28.2, sz);
+                scene.add(shaft, tank, band, rim);
             } else if (st.landmark === 'toelleturm') {
-                const tShaft = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.7, 26, 12), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.85 }));
-                tShaft.position.set(-18, 13, sz);
-                const tTop = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 2.8, 2.8, 12), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
-                tTop.position.set(-18, 26.8, sz);
-                const tCap = new THREE.Mesh(new THREE.ConeGeometry(3.3, 4.5, 12), new THREE.MeshStandardMaterial({ color: 0x334155 }));
-                tCap.position.set(-18, 30.2, sz);
-                scene.add(tShaft, tTop, tCap);
+                const tBase = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.5, 3.2, 12), new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.88 }));
+                tBase.position.set(-19, 1.6, sz);
+                const tShaft = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.75, 26, 14), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.84 }));
+                tShaft.position.set(-19, 14.5, sz);
+                const tBalc = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.0, 1.4, 14), new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.7 }));
+                tBalc.position.set(-19, 27.6, sz);
+                const tTop = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.5, 2.6, 14), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
+                tTop.position.set(-19, 29.4, sz);
+                const tCap = new THREE.Mesh(new THREE.ConeGeometry(3.2, 4.8, 14), slateRoofMat);
+                tCap.position.set(-19, 33.0, sz);
+                scene.add(tBase, tShaft, tBalc, tTop, tCap);
             } else if (st.landmark === 'forsthaus') {
-                const fhBody = new THREE.Mesh(new THREE.BoxGeometry(11, 5.8, 8), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.8 }));
-                fhBody.position.set(-15, 2.9, sz);
-                const fhRoof = new THREE.Mesh(new THREE.ConeGeometry(8.5, 4.5, 4), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 }));
-                fhRoof.position.set(-15, 8.0, sz); fhRoof.rotation.y = Math.PI / 4;
+                addBergischHouse(-16.5, sz, 11.5, 6.2, 8.6, Math.PI * 0.5);
+                addRealisticPine(-23.5, sz - 8, 1.35);
+                addRealisticPine(-22.5, sz + 7, 1.25);
+                addRealisticPine(14.5, sz - 6, 1.3);
                 const fhArch = new THREE.Mesh(new THREE.BoxGeometry(13.5, 2.2, 0.3), new THREE.MeshBasicMaterial({ map: createRoadBadge('♟️ FORSTHAUS SCHACH', 'Endziel erreicht!', '#052e16', '#facc15', '#fef08a') }));
                 fhArch.position.set(0, 6.2, sz - 6);
-                scene.add(fhBody, fhRoof, fhArch);
+                scene.add(fhArch);
             } else if (st.landmark === 'transfer') {
                 // Pflicht-Umstieg-Schranke über die Straße (verschwindet sobald Linie 646 aktiv!)
                 const barrierGroup = new THREE.Group();
@@ -430,15 +775,43 @@
             }
         }
 
-        // 5 sanfte KI-Verkehrsautos auf den anderen Spuren
+        // 5 detaillierte KI-Verkehrsautos mit Rädern, Scheiben & Lichtern!
         const carCols = [0xef4444, 0x3b82f6, 0x22c55e, 0xa855f7, 0xf97316];
+        const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 });
+        const hubMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.6, roughness: 0.3 });
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.7 });
+        const headLightMat = new THREE.MeshBasicMaterial({ color: 0xfefce8 });
+        const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
         for (let i = 0; i < 5; i++) {
             const cg = new THREE.Group();
-            const cb = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.0, 4.1), new THREE.MeshStandardMaterial({ color: carCols[i], roughness: 0.4 }));
-            cb.position.y = 0.7;
-            const ct = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.7, 2.1), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.25 }));
-            ct.position.y = 1.45;
-            cg.add(cb, ct);
+            const cb = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.78, 4.2), new THREE.MeshStandardMaterial({ color: carCols[i], roughness: 0.35, metalness: 0.3 }));
+            cb.position.y = 0.68;
+            cb.castShadow = true;
+            const ct = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.64, 2.2), glassMat);
+            ct.position.set(0, 1.32, -0.15);
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.1, 2.0), new THREE.MeshStandardMaterial({ color: carCols[i], roughness: 0.35 }));
+            roof.position.set(0, 1.66, -0.15);
+            cg.add(cb, ct, roof);
+            // 4 Räder mit Felgen
+            for (const wx of [-0.94, 0.94]) {
+                for (const wz of [-1.25, 1.25]) {
+                    const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.26, 12), tireMat);
+                    wh.rotation.z = Math.PI / 2;
+                    wh.position.set(wx, 0.36, wz);
+                    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.28, 8), hubMat);
+                    hub.rotation.z = Math.PI / 2;
+                    hub.position.set(wx, 0.36, wz);
+                    cg.add(wh, hub);
+                }
+            }
+            // Scheinwerfer & Rücklichter
+            for (const lx of [-0.62, 0.62]) {
+                const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.08), headLightMat);
+                hl.position.set(lx, 0.74, -2.11);
+                const tl = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.18, 0.08), tailLightMat);
+                tl.position.set(lx, 0.74, 2.11);
+                cg.add(hl, tl);
+            }
             const lane = i % 2 === 0 ? -3.2 : 0.2;
             const startZ = -60 - i * 160;
             cg.position.set(lane, 0, startZ);
@@ -573,13 +946,16 @@
             }
         }
 
-        // Bus transform + sanfte Federung
+        // Bus transform + sanfte Federung + Sky-Dome folgt Bus
         if (Bus3D.busRoot) {
             Bus3D.busRoot.position.x = Bus3D.x;
             Bus3D.busRoot.position.z = Bus3D.z;
             Bus3D.busRoot.position.y = Math.abs(Bus3D.speed) > 0.5 ? Math.sin(now * 0.018) * 0.05 : 0;
             Bus3D.busRoot.rotation.z = -Bus3D.steerVel * 0.018;
             Bus3D.busRoot.rotation.y = -Bus3D.steerVel * 0.025;
+        }
+        if (Bus3D.skyDome) {
+            Bus3D.skyDome.position.z = Bus3D.z;
         }
 
         // Münzen drehen & einsammeln
