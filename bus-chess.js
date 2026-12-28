@@ -28,16 +28,20 @@
     // TEIL A: WSW 3D-BUSFAHRSPIEL + HALTESTELLEN & 4 SCHÜLER-MINISPIELE
     // ========================================================================
     const STOP_SPACING = 80;
+    const TRANSFER_IDX = 8;
     const BUS_STOPS = [
         { name: 'Schulzentrum Süd (CFG)', short: 'CFG Süd', line: '630', type: 'start', landmark: 'cfg', desc: 'Start am Bussteig 7! Fahre mit WASD / Pfeiltasten oder ⛽ Gas über die Bergische Straße – oder springe per Perlschnur.' },
         { name: 'Taunusweg', short: 'Taunusweg', line: '630', type: 'info', landmark: 'hills', fact: 'Wusstest du? Der Küllenhahn liegt auf über 280 Metern Höhe – eine der höchsten Stellen rund um das CFG Wuppertal!', bonusPts: 25 },
         { name: 'Hahnerberg', short: 'Hahnerberg', line: '630', type: 'math_blitz', landmark: 'hills', desc: 'Kurzer Halt am Hahnerberg! Teste dein Kopfrechnen im 30-Sekunden-Sprint.' },
         { name: 'Station Natur und Umwelt', short: 'Natur & Umwelt', line: '630', type: 'quiz', landmark: 'forest', desc: 'Hier am berühmten Wuppertaler Umweltbildungszentrum wartet ein Natur- & Wuppertal-Quiz auf dich!' },
         { name: 'Friedenshain', short: 'Friedenshain', line: '630', type: 'info', landmark: 'forest', fact: 'Der Friedenshain verbindet Küllenhahn mit dem Stadtteil Cronenberg und bietet tolle Weitblicke ins Bergische Land.', bonusPts: 25 },
-        { name: 'Am Freudenberg', short: 'Freudenberg', line: '630', type: 'info', landmark: 'hills', fact: 'Gleich nebenan liegt der Campus Freudenberg der Bergischen Universität Wuppertal!', bonusPts: 25 },
+        { name: 'Am Freudenberg', short: 'Freudenberg', line: '630', type: 'info', landmark: 'campus', fact: 'Gleich nebenan liegt der Campus Freudenberg der Bergischen Universität Wuppertal!', bonusPts: 25 },
         { name: 'Kapellen', short: 'Kapellen', line: '630', type: 'info', landmark: 'hills', fact: 'Von hier fährst du weiter bergauf Richtung Lichtscheid – Wuppertals windigster Hochebene.', bonusPts: 25 },
         { name: 'Lichtscheid Wasserturm', short: 'Lichtscheid', line: '630', type: 'memory', landmark: 'watertower', desc: 'Der riesige Wasserturm Lichtscheid ist schon von Weitem sichtbar! Knacke hier das Mathe-Memory.' },
         { name: 'Parkstraße', short: 'Parkstraße', line: 'both', type: 'transfer', landmark: 'transfer', desc: 'Umsteigehaltestelle! Linie 630 fährt weiter nach Ronsdorf – für das Forsthaus MUSST du hier in die Linie 646 umsteigen!' },
+        { name: 'Scharpenacker Weg', short: 'Scharpenacker', line: '646', type: 'info', landmark: 'residential', fact: 'Mit der Linie 646 geht es durch das ruhige Wohnviertel rund um den Scharpenacker Weg am Übergang zwischen Ronsdorf und Lichtenplatz.', bonusPts: 25 },
+        { name: 'Marper Schulweg', short: 'Marper Schulweg', line: '646', type: 'info', landmark: 'residential', fact: 'Der Marper Schulweg erinnert an die alte Bauerschaft Marpe – heute ein beliebter Verbindungsweg bei Lichtenplatz.', bonusPts: 25 },
+        { name: 'Wettinerstraße', short: 'Wettinerstr.', line: '646', type: 'info', landmark: 'park', fact: 'An der Wettinerstraße erreichst du die grünen Barmer Anlagen – ein riesiger historischer Bürgerpark mit weiten Wiesen!', bonusPts: 25 },
         { name: 'Toelleturm', short: 'Toelleturm', line: '646', type: 'sequences', landmark: 'toelleturm', desc: 'Der historische Aussichtsturm an den Barmer Anlagen! Löse hier die Turm-Zahlenfolgen.' },
         { name: 'Ehrenfriedhof', short: 'Ehrenfriedhof', line: '646', type: 'info', landmark: 'forest', fact: 'Du bist fast da! Die Bäume werden dichter – gleich erreichst du mit der Linie 646 die Haltestelle Forsthaus.', bonusPts: 25 },
         { name: 'Forsthaus', short: 'Forsthaus', line: '646', type: 'chess', landmark: 'forsthaus', desc: 'Endziel erreicht! Im Forsthaus erwartet dich das Schachspiel mit Gojo, Dotter, Starpfish 910 & Stockfish 19!' }
@@ -336,6 +340,459 @@
         return tex;
     }
 
+    // ------------------------------------------------------------------------
+    // OpenStreetMap-basierte Wuppertal-Strecke (WSW 630 → Parkstraße → 646)
+    // Reale Höhenprofile, Kurvenradien, Straßennamen & 3 markante Brücken!
+    // ------------------------------------------------------------------------
+    const OSM_ROUTE_NODES = [
+        { z: 40, cx: 0, elevM: 284, street: 'Küllenhahner Str.', lat: 51.2312, lon: 7.1411 },
+        { z: 0, cx: 0, elevM: 285, street: 'Küllenhahner Str. (CFG)', lat: 51.2307, lon: 7.1415 },
+        { z: -40, cx: -6, elevM: 288, street: 'Küllenhahner Str.', lat: 51.2286, lon: 7.1438 },
+        { z: -80, cx: -14, elevM: 292, street: 'Taunusweg', lat: 51.2261, lon: 7.1462 },
+        { z: -120, cx: -4, elevM: 299, street: 'Hahnerberger Str.', lat: 51.2238, lon: 7.1489 },
+        { z: -160, cx: 12, elevM: 305, street: 'Hahnerberg', lat: 51.2216, lon: 7.1511 },
+        { z: -206, cx: 22, elevM: 301, street: 'Überführung L418', lat: 51.2242, lon: 7.1515 },
+        { z: -240, cx: 16, elevM: 258, street: 'Jägerhofstr. (Gelpetal)', lat: 51.2290, lon: 7.1510 },
+        { z: -280, cx: 2, elevM: 266, street: 'Jägerhofstr.', lat: 51.2275, lon: 7.1560 },
+        { z: -320, cx: -12, elevM: 278, street: 'Friedenshain', lat: 51.2264, lon: 7.1620 },
+        { z: -354, cx: -20, elevM: 284, street: 'Gelpetal-Viadukt', lat: 51.2282, lon: 7.1680 },
+        { z: -400, cx: -8, elevM: 308, street: 'Freudenberger Str.', lat: 51.2330, lon: 7.1745 },
+        { z: -440, cx: 14, elevM: 318, street: 'Freudenberger Str.', lat: 51.2368, lon: 7.1790 },
+        { z: -480, cx: 24, elevM: 326, street: 'Kapellen', lat: 51.2398, lon: 7.1842 },
+        { z: -520, cx: 16, elevM: 338, street: 'Lichtscheider Str.', lat: 51.2416, lon: 7.1875 },
+        { z: -560, cx: 2, elevM: 348, street: 'Lichtscheid Wasserturm', lat: 51.2431, lon: 7.1899 },
+        { z: -600, cx: -14, elevM: 344, street: 'Obere Lichtenplatzer Str.', lat: 51.2476, lon: 7.1930 },
+        { z: -640, cx: -22, elevM: 338, street: 'Parkstraße (Umstieg 630→646)', lat: 51.2512, lon: 7.1965 },
+        { z: -685, cx: -12, elevM: 336, street: 'Parkbrücke (L419)', lat: 51.2540, lon: 7.1992 },
+        { z: -720, cx: 4, elevM: 334, street: 'Scharpenacker Weg', lat: 51.2547, lon: 7.2001 },
+        { z: -760, cx: 16, elevM: 331, street: 'Scharpenacker Weg', lat: 51.2554, lon: 7.2010 },
+        { z: -800, cx: 20, elevM: 329, street: 'Marper Schulweg', lat: 51.2562, lon: 7.2022 },
+        { z: -840, cx: 12, elevM: 328, street: 'Marper Schulweg', lat: 51.2568, lon: 7.2030 },
+        { z: -880, cx: 2, elevM: 329, street: 'Wettinerstraße', lat: 51.2572, lon: 7.2038 },
+        { z: -920, cx: -8, elevM: 330, street: 'Hohenzollernstraße', lat: 51.2575, lon: 7.2044 },
+        { z: -960, cx: -4, elevM: 330, street: 'Toelleturm (Barmer Anlagen)', lat: 51.2567, lon: 7.2017 },
+        { z: -1000, cx: 14, elevM: 326, street: 'Barmer Anlagen', lat: 51.2584, lon: 7.2055 },
+        { z: -1040, cx: 18, elevM: 322, street: 'Ehrenfriedhof', lat: 51.2602, lon: 7.2082 },
+        { z: -1080, cx: 4, elevM: 318, street: 'Forsthausweg', lat: 51.2618, lon: 7.2110 },
+        { z: -1120, cx: -10, elevM: 315, street: 'Forsthaus (Ziel)', lat: 51.2631, lon: 7.2136 },
+        { z: -1200, cx: -10, elevM: 315, street: 'Forsthaus (Wende)', lat: 51.2640, lon: 7.2142 }
+    ];
+
+    const OSM_LANDUSE_ZONES = [
+        { name: 'CFG Campus / Küllenhahn', zStart: 30, zEnd: -100, type: 'campus', color: '#475569' },
+        { name: 'Siedlung Hahnerberg', zStart: -115, zEnd: -190, type: 'residential', color: '#64748b' },
+        { name: 'Staatsforst Burgholz / Gelpetal', zStart: -205, zEnd: -380, type: 'forest', color: '#14532d' },
+        { name: 'Uni Campus Freudenberg', zStart: -385, zEnd: -450, type: 'campus', color: '#334155' },
+        { name: 'Siedlung Kapellen & Lichtscheid', zStart: -460, zEnd: -600, type: 'residential', color: '#64748b' },
+        { name: 'Lichtenplatz / Scharpenacker / Marpe', zStart: -620, zEnd: -865, type: 'residential', color: '#64748b' },
+        { name: 'Barmer Anlagen & Toelleturm', zStart: -875, zEnd: -1010, type: 'park', color: '#166534' },
+        { name: 'Ehrenfriedhof & Forsthaus Wald', zStart: -1015, zEnd: -1180, type: 'forest', color: '#14532d' }
+    ];
+
+    const OSM_SIDE_STREETS = [
+        { z: -80, side: -1, label: 'Taunusweg' },
+        { z: -158, side: 1, label: 'Hahnerberger Str.' },
+        { z: -400, side: -1, label: 'Rainer-Gruenter-Str. (Uni)' },
+        { z: -480, side: 1, label: 'Kapellener Str.' },
+        { z: -640, side: 1, label: 'Parkstraße (Bus 646)' },
+        { z: -720, side: -1, label: 'Scharpenacker Weg' },
+        { z: -800, side: 1, label: 'Marper Schulweg' },
+        { z: -880, side: -1, label: 'Wettinerstraße' },
+        { z: -960, side: 1, label: 'Hohenzollernstraße' },
+        { z: -1040, side: -1, label: 'Ehrenfriedhofweg' }
+    ];
+
+    const OSM_BRIDGES = [
+        { id: 'l418', name: 'Überführung L418 (Südtangente)', zStart: -186, zEnd: -226, style: 'highway_steel', underLabel: 'L418 • Südtangente / Burgholztunnel' },
+        { id: 'gelpe', name: 'Gelpetal-Viadukt (Gelpe-Bach)', zStart: -334, zEnd: -374, style: 'stone_stream', underLabel: 'Gelpe-Bach • Gelpetal' },
+        { id: 'l419', name: 'Parkbrücke (L419 Lichtscheid)', zStart: -664, zEnd: -706, style: 'tied_arch', underLabel: 'L419 • Obere Lichtenplatzer Str.' }
+    ];
+
+    function sampleOsmNodes(z, key) {
+        const nodes = OSM_ROUTE_NODES;
+        if (z >= nodes[0].z) return nodes[0][key];
+        if (z <= nodes[nodes.length - 1].z) return nodes[nodes.length - 1][key];
+        let i = 0;
+        while (i < nodes.length - 2 && z < nodes[i + 1].z) i += 1;
+        const p0 = nodes[Math.max(0, i - 1)];
+        const p1 = nodes[i];
+        const p2 = nodes[i + 1];
+        const p3 = nodes[Math.min(nodes.length - 1, i + 2)];
+        const t = (z - p1.z) / (p2.z - p1.z);
+        const t2 = t * t, t3 = t2 * t;
+        // Catmull-Rom Spline für geschmeidige reale Straßenkurven & Steigungen!
+        return 0.5 * (
+            (2 * p1[key]) +
+            (-p0[key] + p2[key]) * t +
+            (2 * p0[key] - 5 * p1[key] + 4 * p2[key] - p3[key]) * t2 +
+            (-p0[key] + 3 * p1[key] - 3 * p2[key] + p3[key]) * t3
+        );
+    }
+
+    function getRoadCenterX(z) {
+        return sampleOsmNodes(z, 'cx');
+    }
+
+    function getRoadElevY(z) {
+        // Überhöht den echten Höhenunterschied (258m Gelpetal → 348m Lichtscheid) auf ca. 14m fahrbare 3D-Steigung
+        return (sampleOsmNodes(z, 'elevM') - 285) * 0.16;
+    }
+
+    function getActiveBridge(z) {
+        for (const br of OSM_BRIDGES) {
+            if (z <= br.zStart && z >= br.zEnd) return br;
+        }
+        return null;
+    }
+
+    function getBridgeDepthAt(z) {
+        let depth = 0;
+        for (const br of OSM_BRIDGES) {
+            const ramp = 14;
+            if (z <= br.zStart + ramp && z >= br.zEnd - ramp) {
+                let f = 1.0;
+                if (z > br.zStart) f = 1.0 - (z - br.zStart) / ramp;
+                else if (z < br.zEnd) f = 1.0 - (br.zEnd - z) / ramp;
+                f = Math.max(0, Math.min(1, f));
+                f = f * f * (3 - 2 * f);
+                if (f > depth) depth = f;
+            }
+        }
+        return depth;
+    }
+
+    function getOsmSegmentInfo(z) {
+        let nearest = OSM_ROUTE_NODES[0];
+        let bestD = Infinity;
+        for (const n of OSM_ROUTE_NODES) {
+            const d = Math.abs(n.z - z);
+            if (d < bestD) { bestD = d; nearest = n; }
+        }
+        return {
+            street: nearest.street,
+            elevM: Math.round(sampleOsmNodes(z, 'elevM')),
+            bridge: getActiveBridge(z)
+        };
+    }
+
+    function roadToWorld(laneOffset, z, extraY = 0) {
+        const cx = getRoadCenterX(z);
+        const cy = getRoadElevY(z);
+        const eps = 0.8;
+        const xA = getRoadCenterX(z - eps);
+        const yA = getRoadElevY(z - eps);
+        const xB = getRoadCenterX(z + eps);
+        const yB = getRoadElevY(z + eps);
+        const fxRaw = xA - xB;
+        const fzRaw = -2 * eps;
+        const fyRaw = yA - yB;
+        const lenXZ = Math.hypot(fxRaw, fzRaw) || 1;
+        const fx = fxRaw / lenXZ;
+        const fz = fzRaw / lenXZ;
+        const rx = -fz;
+        const rz = fx;
+        const yaw = Math.atan2(-fx, -fz);
+        const pitch = Math.atan2(fyRaw, lenXZ);
+        return {
+            x: cx + rx * laneOffset,
+            y: cy + extraY,
+            z: z + rz * laneOffset,
+            cx,
+            cy,
+            yaw,
+            pitch,
+            rx,
+            rz,
+            fx,
+            fz
+        };
+    }
+
+    function buildRibbonGeometry(zFrom, zTo, step, laneL, laneR, yOffL, yOffR, uvLen = 18) {
+        const pos = [];
+        const uvs = [];
+        const idx = [];
+        let s = 0;
+        let prevX = null, prevZ = null;
+        let row = 0;
+        for (let z = zFrom; z >= zTo; z -= step) {
+            const c = roadToWorld(0, z, 0);
+            if (prevX !== null) s += Math.hypot(c.cx - prevX, z - prevZ);
+            prevX = c.cx; prevZ = z;
+            const pL = roadToWorld(laneL, z, yOffL);
+            const pR = roadToWorld(laneR, z, yOffR);
+            pos.push(pL.x, pL.y, pL.z, pR.x, pR.y, pR.z);
+            uvs.push(0, s / uvLen, 1, s / uvLen);
+            if (row > 0) {
+                const a = (row - 1) * 2;
+                const b = a + 1;
+                const cIdx = row * 2;
+                const d = cIdx + 1;
+                idx.push(a, b, cIdx, b, d, cIdx);
+            }
+            row += 1;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        return geo;
+    }
+
+    function buildOsmBridge(scene, br) {
+        const deckMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
+        const pierMat = new THREE.MeshStandardMaterial({ color: br.style === 'stone_stream' ? 0x78716c : 0x94a3b8, roughness: 0.88 });
+        const railBlueMat = new THREE.MeshStandardMaterial({ color: br.style === 'highway_steel' ? 0x0369a1 : (br.style === 'tied_arch' ? 0x0284c7 : 0x334155), metalness: 0.55, roughness: 0.35 });
+        const archWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.45, roughness: 0.32 });
+        const cableMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.7, roughness: 0.3 });
+        const zMid = (br.zStart + br.zEnd) * 0.5;
+        const span = Math.abs(br.zStart - br.zEnd);
+
+        // Brücken-Unterdeck (solid concrete deck underneath the curved road)
+        const underGeo = buildRibbonGeometry(br.zStart + 2, br.zEnd - 2, 2.5, -7.8, 7.8, -0.75, -0.75, 14);
+        const underMesh = new THREE.Mesh(underGeo, new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.88, side: THREE.DoubleSide }));
+        scene.add(underMesh);
+
+        // Seitliche Brücken-Wangen / Träger + Geländer entlang der Kurve
+        for (const side of [-1, 1]) {
+            const sideGeo = buildRibbonGeometry(br.zStart + 1, br.zEnd - 1, 2.5, side * 7.8 - 0.35, side * 7.8 + 0.35, 1.05, 1.05, 10);
+            const sideTop = new THREE.Mesh(sideGeo, railBlueMat);
+            scene.add(sideTop);
+            // Seitenwände (vertikale Stützblöcke & Pfeiler alle 10m)
+            for (let z = br.zStart; z >= br.zEnd; z -= 5) {
+                const p = roadToWorld(side * 7.6, z, 0);
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.6, 0.28), railBlueMat);
+                post.position.set(p.x, p.y + 0.55, p.z);
+                post.rotation.y = p.yaw;
+                scene.add(post);
+                if (br.style === 'highway_steel') {
+                    const truss = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.3, 5.1), railBlueMat);
+                    truss.position.set(p.x, p.y + 0.3, p.z - 2.5);
+                    truss.rotation.y = p.yaw;
+                    if (z > br.zEnd + 2) scene.add(truss);
+                }
+            }
+            // Pfeiler ins Tal
+            for (const pz of [br.zStart - 4, zMid, br.zEnd + 4]) {
+                const p = roadToWorld(side * 5.6, pz, -5.2);
+                const pier = new THREE.Mesh(
+                    br.style === 'stone_stream' ? new THREE.BoxGeometry(2.6, 10.6, 3.8) : new THREE.CylinderGeometry(0.95, 1.2, 10.6, 10),
+                    pierMat
+                );
+                pier.position.set(p.x, p.y, p.z);
+                pier.rotation.y = p.yaw;
+                scene.add(pier);
+            }
+        }
+
+        // Widerlager an Start & Ende
+        for (const az of [br.zStart + 1.5, br.zEnd - 1.5]) {
+            const ap = roadToWorld(0, az, -4.8);
+            const abut = new THREE.Mesh(new THREE.BoxGeometry(17.5, 9.6, 3.2), deckMat);
+            abut.position.set(ap.x, ap.y, ap.z);
+            abut.rotation.y = ap.yaw;
+            scene.add(abut);
+        }
+
+        // Stabbogen-Konstruktion auf der Parkbrücke (L419)!
+        if (br.style === 'tied_arch') {
+            const segs = 14;
+            for (const side of [-1, 1]) {
+                for (let i = 0; i < segs; i++) {
+                    const t0 = i / segs;
+                    const t1 = (i + 1) / segs;
+                    const z0 = br.zStart - t0 * span;
+                    const z1 = br.zStart - t1 * span;
+                    const h0 = Math.sin(t0 * Math.PI) * 11.2;
+                    const h1 = Math.sin(t1 * Math.PI) * 11.2;
+                    const p0 = roadToWorld(side * 7.8, z0, h0 + 0.5);
+                    const p1 = roadToWorld(side * 7.8, z1, h1 + 0.5);
+                    const segLen = Math.hypot(p1.x - p0.x, p1.y - p0.y, p1.z - p0.z);
+                    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.9, segLen + 0.2), archWhiteMat);
+                    rib.position.set((p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5, (p0.z + p1.z) * 0.5);
+                    rib.lookAt(p1.x, p1.y, p1.z);
+                    scene.add(rib);
+                    // Hängeseile
+                    if (i > 0 && i < segs) {
+                        const base = roadToWorld(side * 7.8, z0, 0.4);
+                        const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, Math.max(0.5, h0), 6), cableMat);
+                        cable.position.set(base.x, base.y + h0 * 0.5, base.z);
+                        scene.add(cable);
+                    }
+                }
+            }
+            // Querverstrebungen oben am Bogen
+            for (const f of [0.3, 0.5, 0.7]) {
+                const zb = br.zStart - f * span;
+                const hb = Math.sin(f * Math.PI) * 11.2 + 0.5;
+                const pb = roadToWorld(0, zb, hb);
+                const brace = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.45, 0.55), archWhiteMat);
+                brace.position.set(pb.x, pb.y, pb.z);
+                brace.rotation.y = pb.yaw;
+                scene.add(brace);
+            }
+        }
+
+        // Tal-Unterquerung: L418 / L419 Schnellstraße oder Gelpe-Bach!
+        const underCenter = roadToWorld(0, zMid, -8.8);
+        if (br.style === 'stone_stream') {
+            const water = new THREE.Mesh(
+                new THREE.PlaneGeometry(140, 12),
+                new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.16, metalness: 0.35 })
+            );
+            water.rotation.order = 'YXZ';
+            water.rotation.set(-Math.PI / 2, underCenter.yaw, 0);
+            water.position.set(underCenter.x, underCenter.y + 0.15, underCenter.z);
+            scene.add(water);
+        } else {
+            const hwy = new THREE.Mesh(
+                new THREE.PlaneGeometry(140, 18),
+                new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.9 })
+            );
+            hwy.rotation.order = 'YXZ';
+            hwy.rotation.set(-Math.PI / 2, underCenter.yaw, 0);
+            hwy.position.set(underCenter.x, underCenter.y + 0.15, underCenter.z);
+            scene.add(hwy);
+            for (let lx = -58; lx <= 58; lx += 10) {
+                const dash = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.28), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+                dash.rotation.order = 'YXZ';
+                dash.rotation.set(-Math.PI / 2, underCenter.yaw, 0);
+                dash.position.set(underCenter.x + underCenter.rx * lx, underCenter.y + 0.19, underCenter.z + underCenter.rz * lx);
+                scene.add(dash);
+            }
+        }
+
+        // Brücken-Einfahrtsschild-Portal direkt vor zStart!
+        const entry = roadToWorld(0, br.zStart + 5, 0);
+        const gantry = new THREE.Group();
+        gantry.position.set(entry.x, entry.y, entry.z);
+        gantry.rotation.y = entry.yaw;
+        const gMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55, roughness: 0.4 });
+        const postL = new THREE.Mesh(new THREE.BoxGeometry(0.35, 6.2, 0.35), gMat);
+        postL.position.set(-7.2, 3.1, 0);
+        const postR = new THREE.Mesh(new THREE.BoxGeometry(0.35, 6.2, 0.35), gMat);
+        postR.position.set(7.2, 3.1, 0);
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.35, 0.35), gMat);
+        beam.position.set(0, 6.1, 0);
+        const brSign = new THREE.Mesh(
+            new THREE.BoxGeometry(8.8, 1.55, 0.18),
+            new THREE.MeshBasicMaterial({ map: createRoadBadge(`🌉 ${br.name.toUpperCase()}`, br.underLabel, '#0f172a', '#38bdf8', '#fde047') })
+        );
+        brSign.position.set(0, 6.9, 0);
+        gantry.add(postL, postR, beam, brSign);
+        scene.add(gantry);
+    }
+
+    function drawOsmMinimap() {
+        const cv = el('bus3d-osm-map');
+        if (!cv) return;
+        const ctx = cv.getContext('2d');
+        const cw = cv.width, ch = cv.height;
+        ctx.clearRect(0, 0, cw, ch);
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.86)';
+        ctx.fillRect(0, 0, cw, ch);
+
+        const lastZ = -(BUS_STOPS.length - 1) * STOP_SPACING;
+        const minZ = lastZ - 24, maxZ = 24;
+        const toX = (cx) => cw * 0.5 + cx * 1.1;
+        const toY = (z) => ch - 10 - ((z - minZ) / (maxZ - minZ)) * (ch - 20);
+
+        // OSM Landuse-Flächen (Wälder, Parks, Wohn-/Campus-Gebiete)
+        for (const zDef of OSM_LANDUSE_ZONES) {
+            const yTop = toY(zDef.zEnd);
+            const yBot = toY(zDef.zStart);
+            if (zDef.type === 'forest') ctx.fillStyle = 'rgba(20, 83, 45, 0.72)';
+            else if (zDef.type === 'park') ctx.fillStyle = 'rgba(34, 197, 94, 0.28)';
+            else if (zDef.type === 'campus') ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+            else ctx.fillStyle = 'rgba(148, 163, 184, 0.18)';
+            ctx.fillRect(2, yTop, cw - 4, Math.max(3, yBot - yTop));
+        }
+
+        // OSM Seitenstraßen & Zufahrten
+        ctx.strokeStyle = 'rgba(203, 213, 225, 0.45)';
+        ctx.lineWidth = 1.1;
+        for (const ss of OSM_SIDE_STREETS) {
+            const px = toX(getRoadCenterX(ss.z));
+            const py = toY(ss.z);
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(px + ss.side * 16, py - 2);
+            ctx.stroke();
+        }
+
+        // OSM Gebäude-Footprints als kleine graue Blöcke
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.36)';
+        for (const zDef of OSM_LANDUSE_ZONES) {
+            if (zDef.type !== 'residential' && zDef.type !== 'campus') continue;
+            for (let z = zDef.zStart - 16; z >= zDef.zEnd + 16; z -= 34) {
+                const bx = toX(getRoadCenterX(z));
+                const by = toY(z);
+                ctx.fillRect(bx - 12, by - 2.2, 5.5, 4.4);
+                ctx.fillRect(bx + 6.5, by - 2.2, 5.5, 4.4);
+            }
+        }
+
+        // Gelpe-Bach (OSM Wasserlauf im Gelpetal)
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+        ctx.lineWidth = 2.0;
+        const gy = toY(-354);
+        ctx.beginPath();
+        ctx.moveTo(4, gy + 3);
+        ctx.lineTo(cw - 4, gy - 3);
+        ctx.stroke();
+
+        // Brücken-Abschnitte cyan markieren
+        for (const br of OSM_BRIDGES) {
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            for (let z = br.zStart; z >= br.zEnd; z -= 4) {
+                const px = toX(getRoadCenterX(z)), py = toY(z);
+                if (z === br.zStart) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+        }
+
+        // Kurvige Strecke 630 (blau) & 646 (gold)
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = '#0ea5e9';
+        ctx.beginPath();
+        for (let z = 0; z >= -640; z -= 8) {
+            const px = toX(getRoadCenterX(z)), py = toY(z);
+            if (z === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        ctx.strokeStyle = '#f59e0b';
+        ctx.beginPath();
+        for (let z = -640; z >= lastZ; z -= 8) {
+            const px = toX(getRoadCenterX(z)), py = toY(z);
+            if (z === -640) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // Haltestellen-Punkte
+        BUS_STOPS.forEach((st, idx) => {
+            const z = -idx * STOP_SPACING;
+            ctx.fillStyle = st.type === 'transfer' ? '#f59e0b' : (st.type === 'chess' ? '#22c55e' : '#e2e8f0');
+            ctx.beginPath();
+            ctx.arc(toX(getRoadCenterX(z)), toY(z), st.type === 'transfer' || st.type === 'chess' ? 3.2 : 1.7, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        // Bus-Marker (live!)
+        const bx = toX(getRoadCenterX(Bus3D.z));
+        const by = toY(Bus3D.z);
+        ctx.fillStyle = '#fef08a';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(bx, by, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+    }
+
     function initBus3D() {
         if (Bus3D.initialized) return;
         const vp = el('bus-3d-viewport');
@@ -344,12 +801,12 @@
         Bus3D.initialized = true;
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(0x93c5fd);
-        scene.fog = new THREE.FogExp2(0xc7e2f7, 0.0038);
+        scene.fog = new THREE.FogExp2(0xc7e2f7, 0.0036);
         Bus3D.scene = scene;
 
         const w = vp.clientWidth || 880;
         const h = vp.clientHeight || 280;
-        const camera = new THREE.PerspectiveCamera(58, w / h, 0.2, 480);
+        const camera = new THREE.PerspectiveCamera(58, w / h, 0.2, 520);
         Bus3D.camera = camera;
 
         const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -365,30 +822,32 @@
 
         // Sky-Dome (folgt dem Bus in stepBus3D für nahtlosen Horizont!)
         const skyDome = new THREE.Mesh(
-            new THREE.SphereGeometry(340, 24, 16),
+            new THREE.SphereGeometry(360, 24, 16),
             new THREE.MeshBasicMaterial({ map: createBusSkyTexture(), side: THREE.BackSide, fog: false })
         );
         scene.add(skyDome);
         Bus3D.skyDome = skyDome;
 
         // Warmes Bergisches Sonnenlicht + Himmel-/Wiesen-Umgebungslicht
-        const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x2e5a27, 0.85);
+        const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x2e5a27, 0.88);
         scene.add(hemi);
-        const sun = new THREE.DirectionalLight(0xfff7ed, 1.1);
-        sun.position.set(55, 85, 40);
+        const sun = new THREE.DirectionalLight(0xfff7ed, 1.12);
+        sun.position.set(55, 95, 40);
         sun.castShadow = true;
         scene.add(sun);
 
         const maxZ = BUS_STOPS.length * STOP_SPACING + 90;
-        const totalLen = maxZ + 80;
-        const midZ = -maxZ * 0.45;
+        const zStart = 32;
+        const zEnd = -maxZ;
 
-        // 18 weiße Wolken über dem Bergischen Land
+        // 20 weiße Wolken über dem Bergischen Land
         const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, transparent: true, opacity: 0.88, fog: false });
-        for (let i = 0; i < 18; i++) {
+        for (let i = 0; i < 20; i++) {
+            const cz = 40 - i * ((maxZ + 60) / 20);
+            const ccx = getRoadCenterX(cz);
             const cg = new THREE.Group();
             const sideOff = (i % 2 === 0 ? -1 : 1) * (18 + (i * 19) % 75);
-            cg.position.set(sideOff, 42 + (i % 4) * 5.2, 40 - i * ((maxZ + 60) / 18));
+            cg.position.set(ccx + sideOff, getRoadElevY(cz) + 42 + (i % 4) * 5.2, cz);
             for (let p = 0; p < 4; p++) {
                 const puff = new THREE.Mesh(new THREE.SphereGeometry(4.2 + (p % 2) * 1.8, 10, 8), cloudMat);
                 puff.scale.set(1.6, 0.55, 1.0);
@@ -398,54 +857,96 @@
             scene.add(cg);
         }
 
-        // Bergisches Grasland mit prozeduraler Wiesen-Textur
-        const ground = new THREE.Mesh(
-            new THREE.PlaneGeometry(380, maxZ + 220),
-            new THREE.MeshStandardMaterial({ map: createBergischGrassTexture(28, 72), roughness: 0.96 })
-        );
-        ground.rotation.x = -Math.PI / 2;
-        ground.position.set(0, -0.05, midZ);
-        ground.receiveShadow = true;
-        scene.add(ground);
+        // Kurviges Bergisches Gelände mit Tälern & Einschnitten unter allen 3 Brücken!
+        const grassTex = createBergischGrassTexture(1, 1);
+        const terrainMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.96 });
+        const xCols = [-175, -52, -10.4, 10.4, 52, 175];
+        const tPos = [], tUvs = [], tIdx = [];
+        let tRow = 0;
+        for (let z = zStart + 18; z >= zEnd - 20; z -= 4.0) {
+            const cx = getRoadCenterX(z);
+            const baseY = getRoadElevY(z);
+            const brD = getBridgeDepthAt(z);
+            const canyonDrop = brD * 9.5;
+            for (let c = 0; c < xCols.length; c++) {
+                const lx = xCols[c];
+                let vy = baseY - 0.14 - canyonDrop;
+                if (Math.abs(lx) >= 50) {
+                    const ridge = Math.sin(z * 0.025 + (lx > 0 ? 1.1 : 3.2)) * 5.5 + 8.5;
+                    vy = baseY + (Math.abs(lx) > 100 ? ridge * 1.6 : ridge * 0.55) - canyonDrop * 0.6;
+                }
+                tPos.push(cx + lx, vy, z);
+                tUvs.push((lx + 175) / 14, -z / 14);
+            }
+            if (tRow > 0) {
+                for (let c = 0; c < xCols.length - 1; c++) {
+                    const a = (tRow - 1) * xCols.length + c;
+                    const b = a + 1;
+                    const cIdx = tRow * xCols.length + c;
+                    const d = cIdx + 1;
+                    tIdx.push(a, b, cIdx, b, d, cIdx);
+                }
+            }
+            tRow += 1;
+        }
+        const terrainGeo = new THREE.BufferGeometry();
+        terrainGeo.setAttribute('position', new THREE.Float32BufferAttribute(tPos, 3));
+        terrainGeo.setAttribute('uv', new THREE.Float32BufferAttribute(tUvs, 2));
+        terrainGeo.setIndex(tIdx);
+        terrainGeo.computeVertexNormals();
+        const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+        terrainMesh.receiveShadow = true;
+        scene.add(terrainMesh);
 
-        // Realistische Asphalt-Straße mit Körnung, Reifenspuren & Markierungen
-        const road = new THREE.Mesh(
-            new THREE.PlaneGeometry(11.4, totalLen),
-            new THREE.MeshStandardMaterial({ map: createAsphaltTexture(Math.round(totalLen / 18)), roughness: 0.84 })
-        );
-        road.rotation.x = -Math.PI / 2;
-        road.position.set(0, 0.0, midZ);
+        // Kurvige realistische Asphalt-Straße (folgt OSM-Kurven & Höhenprofil!)
+        const roadTex = createAsphaltTexture(1);
+        const roadGeo = buildRibbonGeometry(zStart, zEnd, 2.5, -5.7, 5.7, 0.0, 0.0, 18);
+        const road = new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.84 }));
         road.receiveShadow = true;
         scene.add(road);
 
-        // Gepflasterte Gehwege & Granit-Bordsteine
-        const walkTex = createSidewalkTexture(Math.round(totalLen / 5.5));
+        // Kurvige gepflasterte Gehwege & Granit-Bordsteine
+        const walkTex = createSidewalkTexture(1);
         const walkMat = new THREE.MeshStandardMaterial({ map: walkTex, roughness: 0.88 });
         const curbMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.82 });
-        for (const sx of [-6.95, 6.95]) {
-            const walk = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.18, totalLen), walkMat);
-            walk.position.set(sx, 0.09, midZ);
+        for (const side of [-1, 1]) {
+            const inner = side > 0 ? 5.7 : -8.2;
+            const outer = side > 0 ? 8.2 : -5.7;
+            const walkGeo = buildRibbonGeometry(zStart, zEnd, 2.5, inner, outer, 0.18, 0.18, 5.5);
+            const walk = new THREE.Mesh(walkGeo, walkMat);
             walk.receiveShadow = true;
             scene.add(walk);
-            const curb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, totalLen), curbMat);
-            curb.position.set(sx > 0 ? 5.72 : -5.72, 0.11, midZ);
-            scene.add(curb);
+            const cIn = side > 0 ? 5.58 : -5.85;
+            const cOut = side > 0 ? 5.85 : -5.58;
+            const curbGeo = buildRibbonGeometry(zStart, zEnd, 2.5, cIn, cOut, 0.21, 0.21, 10);
+            scene.add(new THREE.Mesh(curbGeo, curbMat));
         }
 
-        // Silberne Metall-Leitplanken an Überlandabschnitten
+        // Alle 3 realen Wuppertaler OSM-Brücken aufbauen!
+        OSM_BRIDGES.forEach(br => buildOsmBridge(scene, br));
+
+        // Kurvige silberne Metall-Leitplanken an Überlandabschnitten
         const railMetalMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.65, roughness: 0.35 });
         const railPostMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.5 });
         for (let z = -30; z >= -maxZ + 60; z -= 80) {
             const segIdx = Math.round(-z / 80);
-            if (segIdx % 2 === 1) continue;
+            if (segIdx % 2 === 1 || getBridgeDepthAt(z - 28) > 0.1) continue;
             for (const side of [-1, 1]) {
-                const beam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 34), railMetalMat);
-                beam.position.set(side * 8.35, 0.68, z - 28);
-                scene.add(beam);
                 for (let pz = z - 44; pz <= z - 12; pz += 6) {
+                    if (getBridgeDepthAt(pz) > 0.1) continue;
+                    const wp = roadToWorld(side * 8.35, pz, 0);
                     const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.82, 0.12), railPostMat);
-                    post.position.set(side * 8.35, 0.41, pz);
+                    post.position.set(wp.x, wp.y + 0.41, wp.z);
+                    post.rotation.y = wp.yaw;
                     scene.add(post);
+                    if (pz + 6 <= z - 12) {
+                        const wpN = roadToWorld(side * 8.35, pz + 6, 0);
+                        const segLen = Math.hypot(wpN.x - wp.x, wpN.y - wp.y, wpN.z - wp.z);
+                        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, segLen + 0.15), railMetalMat);
+                        beam.position.set((wp.x + wpN.x) * 0.5, (wp.y + wpN.y) * 0.5 + 0.68, (wp.z + wpN.z) * 0.5);
+                        beam.lookAt(wpN.x, wpN.y + 0.68, wpN.z);
+                        scene.add(beam);
+                    }
                 }
             }
         }
@@ -476,9 +977,10 @@
         const winGlowMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
         const chimneyMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.88 });
 
-        const addRealisticPine = (tx, tz, sc = 1.0) => {
+        const addRealisticPine = (lane, tz, sc = 1.0) => {
+            const wp = roadToWorld(lane, tz, -0.05);
             const g = new THREE.Group();
-            g.position.set(tx, 0, tz);
+            g.position.set(wp.x, wp.y, wp.z);
             g.scale.setScalar(sc);
             const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, 2.2, 8), trunkMat);
             trunk.position.y = 1.1;
@@ -495,9 +997,10 @@
             scene.add(g);
         };
 
-        const addRealisticDeciduousTree = (tx, tz, sc = 1.0) => {
+        const addRealisticDeciduousTree = (lane, tz, sc = 1.0) => {
+            const wp = roadToWorld(lane, tz, -0.05);
             const g = new THREE.Group();
-            g.position.set(tx, 0, tz);
+            g.position.set(wp.x, wp.y, wp.z);
             g.scale.setScalar(sc);
             const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.36, 3.0, 8), trunkMat);
             trunk.position.y = 1.5;
@@ -516,37 +1019,36 @@
             scene.add(g);
         };
 
-        const addBush = (bx, bz, sc = 1.0) => {
+        const addBush = (lane, bz, sc = 1.0) => {
+            const wp = roadToWorld(lane, bz, -0.05);
             const bg = new THREE.Group();
-            bg.position.set(bx, 0, bz);
+            bg.position.set(wp.x, wp.y, wp.z);
             bg.scale.setScalar(sc);
             for (const [ox, oy, oz, r] of [[0, 0.48, 0, 0.68], [0.48, 0.38, 0.18, 0.5], [-0.45, 0.36, -0.15, 0.48]]) {
-                const s = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), leafMats[Math.abs(Math.round(bx + ox)) % leafMats.length]);
+                const s = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), leafMats[Math.abs(Math.round(lane + ox)) % leafMats.length]);
                 s.position.set(ox, oy, oz);
                 bg.add(s);
             }
             scene.add(bg);
         };
 
-        const addBergischHouse = (hx, hz, w, h, d, rotY = 0) => {
+        const addBergischHouse = (lane, hz, w, h, d, extraRotY = 0) => {
+            const wp = roadToWorld(lane, hz, -0.05);
             const hg = new THREE.Group();
-            hg.position.set(hx, 0, hz);
-            hg.rotation.y = rotY;
+            hg.position.set(wp.x, wp.y, wp.z);
+            hg.rotation.y = wp.yaw + extraRotY;
             const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), whiteWallMat);
             body.position.y = h * 0.5;
             body.castShadow = true;
             body.receiveShadow = true;
             hg.add(body);
-            // Schiefer-Satteldach
             const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, 3.0, 4), slateRoofMat);
             roof.position.y = h + 1.5;
             roof.rotation.y = Math.PI * 0.25;
             hg.add(roof);
-            // Schornstein
             const chim = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.8, 0.65), chimneyMat);
             chim.position.set(w * 0.22, h + 1.9, -d * 0.15);
             hg.add(chim);
-            // Fachwerk-Balken
             for (const by of [h * 0.33, h * 0.66, h - 0.14]) {
                 const bar = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.2, d + 0.1), timberMat);
                 bar.position.y = by;
@@ -557,7 +1059,6 @@
                 vert.position.set(bx, h * 0.5, 0);
                 hg.add(vert);
             }
-            // Fenster mit grünen bergischen Schlagläden
             for (const fx of [-w * 0.28, w * 0.28]) {
                 for (const fy of [h * 0.28, h * 0.62]) {
                     const shut = new THREE.Mesh(new THREE.BoxGeometry(1.38, 1.12, 0.08), shutterMat);
@@ -571,64 +1072,113 @@
             scene.add(hg);
         };
 
-        // Bäume, Büsche, Fachwerkhäuser, Hügel & Laternen entlang der gesamten 630→646 Strecke
+        // Bäume, Büsche, Fachwerkhäuser, Hügel & Laternen entlang der kurvigen OSM-Strecke
         for (let z = 14; z >= -maxZ + 32; z -= 14) {
+            const onBridge = getBridgeDepthAt(z) > 0.1;
             const stopNear = Math.abs((-z) % STOP_SPACING) < 10;
-            const prog = -z / maxZ; // 0 = CFG, 1 = Forsthaus
-            const forestHeavy = prog > 0.58; // Lichtscheid / Toelleturm / Forsthaus dichter Nadelwald!
+            const prog = -z / maxZ;
+            const forestHeavy = prog > 0.58;
             for (const side of [-1, 1]) {
                 const hash = Math.abs(Math.sin(z * 0.17 + side * 2.3));
-                const tx = side * (10.2 + hash * 6.5);
-                if (stopNear && side === 1 && Math.abs(tx) < 13) {
-                    // Bush behind shelter instead of blocking sign
-                    addBush(side * 12.2, z + 3, 1.0);
-                } else if (forestHeavy || hash > 0.52) {
-                    addRealisticPine(tx, z, 0.85 + (hash * 0.55));
-                } else {
-                    addRealisticDeciduousTree(tx, z, 0.88 + (hash * 0.35));
-                }
-                // Zweite Baumreihe weiter draußen für echten Waldeffekt
-                if (forestHeavy || Math.abs(z) % 28 === 0) {
-                    addRealisticPine(side * (19.5 + hash * 9), z - 5, 1.05 + hash * 0.5);
-                }
-                // Niedrige Sträucher am Straßenrand
-                if (!stopNear && Math.abs(z) % 28 === 14) {
-                    addBush(side * 9.0, z + 4, 0.9 + hash * 0.3);
-                }
-
-                // Bergische Fachwerkhäuser in den Wohngebieten (Taunusweg, Hahnerberg, Kapellen, Parkstraße)
-                const houseZone = (z < -65 && z > -210) || (z < -430 && z > -530) || (z < -605 && z > -675);
-                if (houseZone && !stopNear && Math.abs(z) % 42 === 0) {
-                    const hx = side * 17.5;
-                    const rotY = side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
-                    addBergischHouse(hx, z, 7.2 + (hash * 2.2), 5.6 + (hash * 1.4), 5.4, rotY);
-                }
-
-                // Mehrschichtige rollende Bergische Hügel im Hintergrund
-                if (Math.abs(z) % 56 === 0) {
-                    const hill = new THREE.Mesh(
-                        new THREE.SphereGeometry(28 + hash * 12, 12, 9),
-                        hillMats[Math.abs(Math.round(z)) % hillMats.length]
-                    );
-                    hill.scale.set(1.3, 0.42 + hash * 0.16, 1.75);
-                    hill.position.set(side * (56 + hash * 16), -3.5, z);
-                    scene.add(hill);
+                if (!onBridge) {
+                    const txLane = side * (10.6 + hash * 6.2);
+                    if (stopNear && side === 1 && Math.abs(txLane) < 13) {
+                        addBush(side * 12.2, z + 3, 1.0);
+                    } else if (forestHeavy || hash > 0.52) {
+                        addRealisticPine(txLane, z, 0.85 + (hash * 0.55));
+                    } else {
+                        addRealisticDeciduousTree(txLane, z, 0.88 + (hash * 0.35));
+                    }
+                    if (forestHeavy || Math.abs(z) % 28 === 0) {
+                        addRealisticPine(side * (19.5 + hash * 9), z - 5, 1.05 + hash * 0.5);
+                    }
+                    if (!stopNear && Math.abs(z) % 28 === 14) {
+                        addBush(side * 9.0, z + 4, 0.9 + hash * 0.3);
+                    }
+                    const houseZone = (z < -65 && z > -185) || (z < -455 && z > -595) || (z < -605 && z > -865);
+                    if (houseZone && !stopNear && Math.abs(z) % 42 === 0) {
+                        const hxLane = side * 17.5;
+                        const extraRot = side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+                        addBergischHouse(hxLane, z, 7.2 + (hash * 2.2), 5.6 + (hash * 1.4), 5.4, extraRot);
+                    }
+                    if (Math.abs(z) % 56 === 0) {
+                        const wpH = roadToWorld(side * (62 + hash * 18), z, -3.5);
+                        const hill = new THREE.Mesh(
+                            new THREE.SphereGeometry(28 + hash * 12, 12, 9),
+                            hillMats[Math.abs(Math.round(z)) % hillMats.length]
+                        );
+                        hill.scale.set(1.3, 0.42 + hash * 0.16, 1.75);
+                        hill.position.set(wpH.x, wpH.y, wpH.z);
+                        scene.add(hill);
+                    }
                 }
 
-                // Straßenlaternen (alle 28m)
+                // Straßenlaternen (auch über Brücken!)
                 if (Math.abs(z) % 28 === 0) {
+                    const wpL = roadToWorld(side * 6.45, z + 4, 0);
+                    const lg = new THREE.Group();
+                    lg.position.set(wpL.x, wpL.y, wpL.z);
+                    lg.rotation.y = wpL.yaw;
                     const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 6.4, 7), poleMat);
-                    lp.position.set(side * 6.45, 3.2, z + 4);
+                    lp.position.y = 3.2;
                     const arm = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.12, 0.14), poleMat);
-                    arm.position.set(side * 5.9, 6.35, z + 4);
+                    arm.position.set(-side * 0.55, 6.35, 0);
                     const lb = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.12, 0.3), bulbMat);
-                    lb.position.set(side * 5.65, 6.26, z + 4);
-                    scene.add(lp, arm, lb);
+                    lb.position.set(-side * 0.8, 6.26, 0);
+                    lg.add(lp, arm, lb);
+                    scene.add(lg);
                 }
             }
         }
 
-        // Alle 12 Wuppertaler Haltestellen + Zebrastreifen + Haltebuchten + detaillierte 3D-Wahrzeichen!
+        // Zusätzliche OpenStreetMap-Umgebung: Seitenstraßen, Uni-Campus Freudenberg, Wohnblöcke & Gelpe-Bach
+        const sideRoadMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.92 });
+        const campusGlassMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.2, metalness: 0.55 });
+        const campusConcreteMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.72 });
+        const parkMeadowMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.95 });
+
+        for (const ss of OSM_SIDE_STREETS) {
+            const sp = roadToWorld(ss.side * 16.5, ss.z, 0.03);
+            const roadSpur = new THREE.Mesh(new THREE.PlaneGeometry(24, 6.2), sideRoadMat);
+            roadSpur.rotation.order = 'YXZ';
+            roadSpur.rotation.set(-Math.PI / 2, sp.yaw, 0);
+            roadSpur.position.set(sp.x, sp.y, sp.z);
+            scene.add(roadSpur);
+
+            // Blaues OSM-Straßenschild
+            const spSign = roadToWorld(ss.side * 7.8, ss.z + 3.8, 0);
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.0, 6), poleMat);
+            pole.position.set(spSign.x, spSign.y + 1.5, spSign.z);
+            const plate = new THREE.Mesh(
+                new THREE.BoxGeometry(2.6, 0.65, 0.08),
+                new THREE.MeshBasicMaterial({ map: createRoadBadge(ss.label, 'OSM • Wuppertal', '#1e3a8a', '#93c5fd', '#dbeafe') })
+            );
+            plate.position.set(spSign.x, spSign.y + 3.0, spSign.z);
+            plate.rotation.y = spSign.yaw;
+            scene.add(pole, plate);
+        }
+
+        // Gelpe-Bach Wasserlauf unter dem Viadukt
+        const gelpeWp = roadToWorld(0, -354, -4.4);
+        const gelpeStream = new THREE.Mesh(
+            new THREE.PlaneGeometry(180, 14),
+            new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.18, metalness: 0.35 })
+        );
+        gelpeStream.rotation.x = -Math.PI / 2;
+        gelpeStream.position.set(gelpeWp.x, gelpeWp.y, gelpeWp.z);
+        scene.add(gelpeStream);
+
+        // Barmer Anlagen Grünfläche (Wettinerstraße → Toelleturm)
+        for (let bz = -885; bz >= -1005; bz -= 30) {
+            const bwp = roadToWorld(20, bz, -0.02);
+            const patch = new THREE.Mesh(new THREE.PlaneGeometry(24, 30), parkMeadowMat);
+            patch.rotation.order = 'YXZ';
+            patch.rotation.set(-Math.PI / 2, bwp.yaw, 0);
+            patch.position.set(bwp.x, bwp.y, bwp.z);
+            scene.add(patch);
+        }
+
+        // Alle 15 Wuppertaler Haltestellen + Zebrastreifen + Haltebuchten + Wahrzeichen auf der Kurven-Trasse!
         const greenMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.4 });
         const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 });
         const shelterGlass = new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.38, roughness: 0.15 });
@@ -638,55 +1188,56 @@
 
         BUS_STOPS.forEach((st, idx) => {
             const sz = -idx * STOP_SPACING;
-            // Rötliche Pflaster-Haltebucht rechts am Straßenrand
+            const sgPos = roadToWorld(0, sz, 0);
+            const stGroup = new THREE.Group();
+            stGroup.position.set(sgPos.x, sgPos.y, sgPos.z);
+            stGroup.rotation.order = 'YXZ';
+            stGroup.rotation.set(sgPos.pitch, sgPos.yaw, 0);
+
             const bay = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 15.0), bayMat);
             bay.rotation.x = -Math.PI / 2;
-            bay.position.set(3.85, 0.015, sz);
-            scene.add(bay);
+            bay.position.set(3.85, 0.03, 0);
+            stGroup.add(bay);
 
-            // Zebrastreifen (Crosswalk) hinter jeder Haltestelle
             for (let sx = -4.6; sx <= 4.6; sx += 1.15) {
                 const zb = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 2.8), stripeMat);
                 zb.rotation.x = -Math.PI / 2;
-                zb.position.set(sx, 0.02, sz - 9.8);
-                scene.add(zb);
+                zb.position.set(sx, 0.035, -9.8);
+                stGroup.add(zb);
             }
 
-            // Leuchtende Haltezone rechts auf dem Asphalt
             const zoneCol = st.type === 'transfer' ? 0xf59e0b : (st.type === 'chess' ? 0x22c55e : 0x38bdf8);
             const zone = new THREE.Mesh(
                 new THREE.PlaneGeometry(4.2, 13.5),
                 new THREE.MeshBasicMaterial({ color: zoneCol, transparent: true, opacity: 0.3, side: THREE.DoubleSide })
             );
             zone.rotation.x = -Math.PI / 2;
-            zone.position.set(3.2, 0.028, sz);
-            scene.add(zone);
+            zone.position.set(3.2, 0.045, 0);
+            stGroup.add(zone);
 
-            // Detailliertes Wartehäuschen mit Stahlrahmen, Glaswänden, Sitzbank & Fahrplan
             const shRoof = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.18, 6.8), new THREE.MeshStandardMaterial({ color: zoneCol, roughness: 0.35, metalness: 0.3 }));
-            shRoof.position.set(7.45, 2.95, sz);
+            shRoof.position.set(7.45, 2.95, 0);
             const shBack = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.75, 6.4), shelterGlass);
-            shBack.position.set(8.6, 1.48, sz);
+            shBack.position.set(8.6, 1.48, 0);
             const shSideN = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.75, 0.12), shelterGlass);
-            shSideN.position.set(7.55, 1.48, sz - 3.2);
+            shSideN.position.set(7.55, 1.48, -3.2);
             const shBench = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.1, 3.8), benchWoodMat);
-            shBench.position.set(8.15, 0.52, sz);
+            shBench.position.set(8.15, 0.52, 0);
             const timetable = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.15, 0.85), winGlowMat);
-            timetable.position.set(8.5, 1.65, sz + 2.2);
-            for (const pz of [sz - 3.2, sz, sz + 3.2]) {
+            timetable.position.set(8.5, 1.65, 2.2);
+            for (const pz of [-3.2, 0, 3.2]) {
                 const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.95, 8), poleMat);
                 post.position.set(8.6, 1.48, pz);
-                scene.add(post);
+                stGroup.add(post);
             }
             const hPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.6, 8), poleMat);
-            hPole.position.set(6.2, 1.8, sz + 4.2);
+            hPole.position.set(6.2, 1.8, 4.2);
             const hRing = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.14, 16), greenMat);
-            hRing.rotation.x = Math.PI / 2; hRing.position.set(6.2, 3.6, sz + 4.2);
+            hRing.rotation.x = Math.PI / 2; hRing.position.set(6.2, 3.6, 4.2);
             const hCore = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.17, 16), yellowMat);
-            hCore.rotation.x = Math.PI / 2; hCore.position.set(6.2, 3.6, sz + 4.2);
-            scene.add(shRoof, shBack, shSideN, shBench, timetable, hPole, hRing, hCore);
+            hCore.rotation.x = Math.PI / 2; hCore.position.set(6.2, 3.6, 4.2);
+            stGroup.add(shRoof, shBack, shSideN, shBench, timetable, hPole, hRing, hCore);
 
-            // Lesbares Haltestellenschild über der rechten Spur
             const signTex = createRoadBadge(
                 st.type === 'transfer' ? '🔄 PARKSTRASSE' : (st.type === 'chess' ? '♟️ FORSTHAUS' : `🚏 ${st.short.toUpperCase()}`),
                 st.type === 'transfer' ? 'UMSTIEG 630 ➔ 646!' : (st.type === 'chess' ? 'Ziel • Schachspiel!' : `Linie ${st.line}`),
@@ -695,87 +1246,133 @@
                 '#fef08a'
             );
             const signBoard = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.8, 0.18), new THREE.MeshBasicMaterial({ map: signTex }));
-            signBoard.position.set(6.8, 5.2, sz + 4.2);
-            scene.add(signBoard);
+            signBoard.position.set(6.8, 5.2, 4.2);
+            stGroup.add(signBoard);
+            scene.add(stGroup);
 
-            // Aufgewertete Wahrzeichen pro besonderer Haltestelle
+            // Aufgewertete Wahrzeichen pro besonderer Haltestelle (entlang der Kurve platziert)
             if (st.landmark === 'cfg') {
+                const wp = roadToWorld(-17.5, sz - 3, 0);
+                const g = new THREE.Group(); g.position.set(wp.x, wp.y, wp.z); g.rotation.y = wp.yaw;
                 const cfgBox = new THREE.Mesh(new THREE.BoxGeometry(18, 9.8, 9.5), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.78 }));
-                cfgBox.position.set(-17.5, 4.9, sz - 3);
+                cfgBox.position.y = 4.9;
                 const stripe = new THREE.Mesh(new THREE.BoxGeometry(18.4, 0.65, 9.9), yellowMat);
-                stripe.position.set(-17.5, 4.2, sz - 3);
+                stripe.position.y = 4.2;
                 const winBand1 = new THREE.Mesh(new THREE.BoxGeometry(18.2, 1.5, 9.7), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.25, metalness: 0.4 }));
-                winBand1.position.set(-17.5, 2.5, sz - 3);
-                const winBand2 = winBand1.clone();
-                winBand2.position.y = 6.2;
-                scene.add(cfgBox, stripe, winBand1, winBand2);
+                winBand1.position.y = 2.5;
+                const winBand2 = winBand1.clone(); winBand2.position.y = 6.2;
+                g.add(cfgBox, stripe, winBand1, winBand2); scene.add(g);
+            } else if (st.landmark === 'campus') {
+                // Bergische Universität – Campus Freudenberg (modernes Glas- & Beton-Gebäude)
+                const wp = roadToWorld(-21, sz, 0);
+                const g = new THREE.Group(); g.position.set(wp.x, wp.y, wp.z); g.rotation.y = wp.yaw;
+                const b1 = new THREE.Mesh(new THREE.BoxGeometry(16, 11, 14), campusConcreteMat);
+                b1.position.y = 5.5;
+                const win1 = new THREE.Mesh(new THREE.BoxGeometry(16.2, 2.2, 14.2), campusGlassMat);
+                win1.position.y = 3.5;
+                const win2 = win1.clone(); win2.position.y = 7.4;
+                const sign = new THREE.Mesh(
+                    new THREE.BoxGeometry(10.5, 1.8, 0.25),
+                    new THREE.MeshBasicMaterial({ map: createRoadBadge('🎓 UNI WUPPERTAL', 'Campus Freudenberg (OSM)', '#0c4a6e', '#38bdf8', '#e0f2fe') })
+                );
+                sign.position.set(0, 12.2, 0);
+                g.add(b1, win1, win2, sign); scene.add(g);
+            } else if (st.landmark === 'residential') {
+                // Bergisch-Wuppertaler Siedlungsblöcke (Scharpenacker Weg / Marper Schulweg)
+                addBergischHouse(-17.5, sz - 6, 8.2, 6.2, 6.0, Math.PI * 0.5);
+                addBergischHouse(-18.5, sz + 10, 7.6, 5.4, 5.6, Math.PI * 0.5);
+                addBergischHouse(18.5, sz - 4, 8.0, 5.8, 5.8, -Math.PI * 0.5);
+            } else if (st.landmark === 'park') {
+                // Barmer Anlagen Eingang (Wettinerstraße)
+                const wp = roadToWorld(-18, sz, 0);
+                const pg = new THREE.Group(); pg.position.set(wp.x, wp.y, wp.z); pg.rotation.y = wp.yaw;
+                const pSign = new THREE.Mesh(
+                    new THREE.BoxGeometry(8.8, 1.9, 0.2),
+                    new THREE.MeshBasicMaterial({ map: createRoadBadge('🌳 BARMER ANLAGEN', 'Parkzugang Wettinerstraße', '#065f46', '#4ade80', '#bbf7d0') })
+                );
+                pSign.position.set(0, 4.2, 0);
+                pg.add(pSign); scene.add(pg);
+                addRealisticDeciduousTree(-14.5, sz - 8, 1.3);
+                addRealisticDeciduousTree(-15.5, sz + 8, 1.25);
             } else if (st.landmark === 'watertower') {
+                const wp = roadToWorld(-20, sz, 0);
+                const g = new THREE.Group(); g.position.set(wp.x, wp.y, wp.z);
                 const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 3.0, 22, 16), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.78 }));
-                shaft.position.set(-20, 11, sz);
+                shaft.position.y = 11;
                 const tank = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 4.9, 7.8, 20), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45 }));
-                tank.position.set(-20, 24.2, sz);
+                tank.position.y = 24.2;
                 const band = new THREE.Mesh(new THREE.CylinderGeometry(5.92, 5.92, 1.25, 20), new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
-                band.position.set(-20, 24.6, sz);
+                band.position.y = 24.6;
                 const rim = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, 0.55, 20), poleMat);
-                rim.position.set(-20, 28.2, sz);
-                scene.add(shaft, tank, band, rim);
+                rim.position.y = 28.2;
+                g.add(shaft, tank, band, rim); scene.add(g);
             } else if (st.landmark === 'toelleturm') {
+                const wp = roadToWorld(-19, sz, 0);
+                const g = new THREE.Group(); g.position.set(wp.x, wp.y, wp.z);
                 const tBase = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.5, 3.2, 12), new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.88 }));
-                tBase.position.set(-19, 1.6, sz);
+                tBase.position.y = 1.6;
                 const tShaft = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.75, 26, 14), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.84 }));
-                tShaft.position.set(-19, 14.5, sz);
+                tShaft.position.y = 14.5;
                 const tBalc = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.0, 1.4, 14), new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.7 }));
-                tBalc.position.set(-19, 27.6, sz);
+                tBalc.position.y = 27.6;
                 const tTop = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.5, 2.6, 14), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
-                tTop.position.set(-19, 29.4, sz);
+                tTop.position.y = 29.4;
                 const tCap = new THREE.Mesh(new THREE.ConeGeometry(3.2, 4.8, 14), slateRoofMat);
-                tCap.position.set(-19, 33.0, sz);
-                scene.add(tBase, tShaft, tBalc, tTop, tCap);
+                tCap.position.y = 33.0;
+                g.add(tBase, tShaft, tBalc, tTop, tCap); scene.add(g);
             } else if (st.landmark === 'forsthaus') {
                 addBergischHouse(-16.5, sz, 11.5, 6.2, 8.6, Math.PI * 0.5);
                 addRealisticPine(-23.5, sz - 8, 1.35);
                 addRealisticPine(-22.5, sz + 7, 1.25);
                 addRealisticPine(14.5, sz - 6, 1.3);
+                const wpA = roadToWorld(0, sz - 6, 0);
                 const fhArch = new THREE.Mesh(new THREE.BoxGeometry(13.5, 2.2, 0.3), new THREE.MeshBasicMaterial({ map: createRoadBadge('♟️ FORSTHAUS SCHACH', 'Endziel erreicht!', '#052e16', '#facc15', '#fef08a') }));
-                fhArch.position.set(0, 6.2, sz - 6);
+                fhArch.position.set(wpA.x, wpA.y + 6.2, wpA.z);
+                fhArch.rotation.y = wpA.yaw;
                 scene.add(fhArch);
             } else if (st.landmark === 'transfer') {
-                // Pflicht-Umstieg-Schranke über die Straße (verschwindet sobald Linie 646 aktiv!)
+                const wpB = roadToWorld(0, sz - 8.5, 0);
                 const barrierGroup = new THREE.Group();
+                barrierGroup.position.set(wpB.x, wpB.y, wpB.z);
+                barrierGroup.rotation.y = wpB.yaw;
                 const barPoleL = new THREE.Mesh(new THREE.BoxGeometry(0.6, 5.6, 0.6), yellowMat);
-                barPoleL.position.set(-5.8, 2.8, sz - 8.5);
+                barPoleL.position.set(-5.8, 2.8, 0);
                 const barPoleR = new THREE.Mesh(new THREE.BoxGeometry(0.6, 5.6, 0.6), yellowMat);
-                barPoleR.position.set(5.8, 2.8, sz - 8.5);
+                barPoleR.position.set(5.8, 2.8, 0);
                 const barCross = new THREE.Mesh(new THREE.BoxGeometry(12.2, 1.9, 0.25), new THREE.MeshBasicMaterial({ map: createRoadBadge('⛔ UMSTEIGEN AUF 646!', 'Linie 630 endet hier → Parkstraße', '#78350f', '#facc15', '#fef08a') }));
-                barCross.position.set(0, 3.8, sz - 8.5);
+                barCross.position.set(0, 3.8, 0);
                 const barGate = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.55, 0.4), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
-                barGate.position.set(0, 1.45, sz - 8.5);
+                barGate.position.set(0, 1.45, 0);
                 barrierGroup.add(barPoleL, barPoleR, barCross, barGate);
                 scene.add(barrierGroup);
                 Bus3D.barrier630 = barrierGroup;
 
-                // Wartender goldener Bus 646 links an der Umsteigehaltestelle
+                const wpP = roadToWorld(-10.5, sz, 0);
                 const parked646 = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.8, 9.2), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35 }));
-                parked646.position.set(-10.5, 1.4, sz);
+                parked646.position.set(wpP.x, wpP.y + 1.4, wpP.z);
+                parked646.rotation.y = wpP.yaw;
                 scene.add(parked646);
             }
         });
 
-        // Sammelbare goldene WSW-Münzen zwischen den Haltestellen
+        // Sammelbare goldene WSW-Münzen exakt auf der Kurven-Trasse!
         const coinGeo = new THREE.CylinderGeometry(0.62, 0.62, 0.16, 16);
         const coinMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.45, metalness: 0.75, roughness: 0.25 });
         for (let i = 0; i < BUS_STOPS.length - 1; i++) {
             const laneX = [-2.6, 0.0, 2.6][i % 3];
             for (const f of [0.3, 0.55, 0.75]) {
+                const cz = -(i + f) * STOP_SPACING;
+                const wp = roadToWorld(laneX, cz, 1.25);
                 const cm = new THREE.Mesh(coinGeo, coinMat);
+                cm.rotation.order = 'YXZ';
                 cm.rotation.x = Math.PI / 2;
-                cm.position.set(laneX, 1.25, -(i + f) * STOP_SPACING);
+                cm.position.set(wp.x, wp.y, wp.z);
                 scene.add(cm);
-                Bus3D.coins.push({ mesh: cm, collected: false });
+                Bus3D.coins.push({ mesh: cm, laneX, z: cz, collected: false });
             }
         }
 
-        // 5 detaillierte KI-Verkehrsautos mit Rädern, Scheiben & Lichtern!
+        // 5 detaillierte KI-Verkehrsautos auf der kurvigen Straße!
         const carCols = [0xef4444, 0x3b82f6, 0x22c55e, 0xa855f7, 0xf97316];
         const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 });
         const hubMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.6, roughness: 0.3 });
@@ -784,6 +1381,7 @@
         const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
         for (let i = 0; i < 5; i++) {
             const cg = new THREE.Group();
+            cg.rotation.order = 'YXZ';
             const cb = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.78, 4.2), new THREE.MeshStandardMaterial({ color: carCols[i], roughness: 0.35, metalness: 0.3 }));
             cb.position.y = 0.68;
             cb.castShadow = true;
@@ -792,7 +1390,6 @@
             const roof = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.1, 2.0), new THREE.MeshStandardMaterial({ color: carCols[i], roughness: 0.35 }));
             roof.position.set(0, 1.66, -0.15);
             cg.add(cb, ct, roof);
-            // 4 Räder mit Felgen
             for (const wx of [-0.94, 0.94]) {
                 for (const wz of [-1.25, 1.25]) {
                     const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.26, 12), tireMat);
@@ -804,7 +1401,6 @@
                     cg.add(wh, hub);
                 }
             }
-            // Scheinwerfer & Rücklichter
             for (const lx of [-0.62, 0.62]) {
                 const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.18, 0.08), headLightMat);
                 hl.position.set(lx, 0.74, -2.11);
@@ -814,19 +1410,21 @@
             }
             const lane = i % 2 === 0 ? -3.2 : 0.2;
             const startZ = -60 - i * 160;
-            cg.position.set(lane, 0, startZ);
+            const wpC = roadToWorld(lane, startZ, 0);
+            cg.position.set(wpC.x, wpC.y, wpC.z);
             scene.add(cg);
-            Bus3D.traffic.push({ group: cg, speed: 6 + (i % 3) * 2.5, baseLane: lane });
+            Bus3D.traffic.push({ group: cg, speed: 6 + (i % 3) * 2.5, baseLane: lane, z: startZ });
         }
 
         // Spieler-Bus (erst Fallback, dann echtes Blender-WSW_Bus-Modell!)
         Bus3D.busRoot = new THREE.Group();
-        Bus3D.busRoot.position.set(Bus3D.x, 0, Bus3D.z);
+        Bus3D.busRoot.rotation.order = 'YXZ';
+        const wpStart = roadToWorld(Bus3D.x, Bus3D.z, 0);
+        Bus3D.busRoot.position.set(wpStart.x, wpStart.y, wpStart.z);
         Bus3D.busRoot.add(buildProceduralBusFallback());
         scene.add(Bus3D.busRoot);
         loadBlenderBusIntoBus3D();
 
-        // ResizeObserver für scharfe Darstellung
         if (typeof ResizeObserver === 'function') {
             Bus3D.resizeObs = new ResizeObserver(() => {
                 if (!Bus3D.renderer || !Bus3D.camera) return;
@@ -844,10 +1442,17 @@
         const spdEl = el('bus3d-speed');
         const nextEl = el('bus3d-next-stop');
         const coinEl = el('bus3d-coins');
+        const osmEl = el('bus3d-osm-info');
         const camBtn = el('btn-bus3d-cam');
         if (spdEl) spdEl.textContent = `${Math.round(Math.abs(Bus3D.speed) * 3.6)} km/h`;
         if (coinEl) coinEl.textContent = `🪙 ${Bus3D.coinCount}`;
         if (camBtn) camBtn.textContent = Bus3D.camMode === 'chase' ? '🎥 Verfolger' : '🚘 Cockpit';
+        if (osmEl) {
+            const info = getOsmSegmentInfo(Bus3D.z);
+            osmEl.textContent = info.bridge
+                ? `🌉 ${info.bridge.name} • ${info.elevM}m`
+                : `🗺️ OSM: ${info.street} • ${info.elevM}m`;
+        }
         if (nextEl) {
             const nearestIdx = Math.max(0, Math.min(BUS_STOPS.length - 1, Math.round(-Bus3D.z / STOP_SPACING)));
             const targetIdx = busState.line === '630'
@@ -856,6 +1461,7 @@
             const dist = Math.max(0, Math.round(Math.abs(-Bus3D.z - targetIdx * STOP_SPACING)));
             nextEl.textContent = `Halt: ${BUS_STOPS[targetIdx].short} (${dist}m)`;
         }
+        drawOsmMinimap();
     }
 
     function stepBus3D(now) {
@@ -946,23 +1552,21 @@
             }
         }
 
-        // Bus transform + sanfte Federung + Sky-Dome folgt Bus
+        // Bus transform + sanfte Federung entlang der kurvigen OSM-Trasse + Sky-Dome folgt Bus
+        const wpBus = roadToWorld(Bus3D.x, Bus3D.z, Math.abs(Bus3D.speed) > 0.5 ? Math.sin(now * 0.018) * 0.05 : 0);
         if (Bus3D.busRoot) {
-            Bus3D.busRoot.position.x = Bus3D.x;
-            Bus3D.busRoot.position.z = Bus3D.z;
-            Bus3D.busRoot.position.y = Math.abs(Bus3D.speed) > 0.5 ? Math.sin(now * 0.018) * 0.05 : 0;
-            Bus3D.busRoot.rotation.z = -Bus3D.steerVel * 0.018;
-            Bus3D.busRoot.rotation.y = -Bus3D.steerVel * 0.025;
+            Bus3D.busRoot.position.set(wpBus.x, wpBus.y, wpBus.z);
+            Bus3D.busRoot.rotation.set(wpBus.pitch, wpBus.yaw - Bus3D.steerVel * 0.025, -Bus3D.steerVel * 0.018);
         }
         if (Bus3D.skyDome) {
-            Bus3D.skyDome.position.z = Bus3D.z;
+            Bus3D.skyDome.position.set(wpBus.x, wpBus.y, wpBus.z);
         }
 
-        // Münzen drehen & einsammeln
+        // Münzen drehen & einsammeln (entlang der Kurve)
         for (const c of Bus3D.coins) {
             if (c.collected) continue;
             c.mesh.rotation.z += dt * 2.8;
-            if (Math.abs(c.mesh.position.z - Bus3D.z) < 5.0 && Math.abs(c.mesh.position.x - Bus3D.x) < 2.2) {
+            if (Math.abs(c.z - Bus3D.z) < 5.0 && Math.abs(c.laneX - Bus3D.x) < 2.2) {
                 c.collected = true;
                 c.mesh.visible = false;
                 Bus3D.coinCount += 1;
@@ -971,26 +1575,32 @@
             }
         }
 
-        // KI-Verkehr bewegen + sanfter Rempler-Schutz
+        // KI-Verkehr entlang der kurvigen OSM-Trasse bewegen + sanfter Rempler-Schutz
         for (const car of Bus3D.traffic) {
-            car.group.position.z += car.speed * dt * (car.baseLane < 0 ? 1 : -1);
-            if (car.group.position.z > 20) car.group.position.z = -BUS_STOPS.length * STOP_SPACING + 40;
-            if (car.group.position.z < -BUS_STOPS.length * STOP_SPACING) car.group.position.z = -20;
-            if (Math.abs(car.group.position.z - Bus3D.z) < 6.4 && Math.abs(car.group.position.x - Bus3D.x) < 2.15) {
+            car.z += car.speed * dt * (car.baseLane < 0 ? 1 : -1);
+            if (car.z > 20) car.z = -BUS_STOPS.length * STOP_SPACING + 40;
+            if (car.z < -BUS_STOPS.length * STOP_SPACING) car.z = -20;
+            const wpCar = roadToWorld(car.baseLane, car.z, 0);
+            car.group.position.set(wpCar.x, wpCar.y, wpCar.z);
+            car.group.rotation.set(car.baseLane < 0 ? -wpCar.pitch : wpCar.pitch, wpCar.yaw + (car.baseLane < 0 ? Math.PI : 0), 0);
+            if (Math.abs(car.z - Bus3D.z) < 6.4 && Math.abs(car.baseLane - Bus3D.x) < 2.15) {
                 Bus3D.speed *= -0.25;
-                Bus3D.x += Bus3D.x >= car.group.position.x ? 0.8 : -0.8;
+                Bus3D.x += Bus3D.x >= car.baseLane ? 0.8 : -0.8;
                 window.bus3DHonk();
             }
         }
 
-        // Kamera aktualisieren
+        // Kamera aktualisieren (folgt Kurven, Steigungen & Brücken geschmeidig!)
         if (Bus3D.camMode === 'cockpit') {
-            // Direkt vor der Frontscheibe des Blender-Busses (freie Panoramasicht nach vorne!)
-            Bus3D.camera.position.set(Bus3D.x, 2.45, Bus3D.z - 5.25);
-            Bus3D.camera.lookAt(Bus3D.x * 0.85, 2.05, Bus3D.z - 42);
+            const camP = roadToWorld(Bus3D.x, Bus3D.z - 5.25, 2.45);
+            const lookP = roadToWorld(Bus3D.x * 0.85, Bus3D.z - 42, 2.05);
+            Bus3D.camera.position.set(camP.x, camP.y, camP.z);
+            Bus3D.camera.lookAt(lookP.x, lookP.y, lookP.z);
         } else {
-            Bus3D.camera.position.set(Bus3D.x * 0.72, 6.2, Bus3D.z + 14.5);
-            Bus3D.camera.lookAt(Bus3D.x * 0.6, 2.1, Bus3D.z - 22);
+            const camP = roadToWorld(Bus3D.x * 0.72, Bus3D.z + 14.5, 6.2);
+            const lookP = roadToWorld(Bus3D.x * 0.6, Bus3D.z - 22, 2.1);
+            Bus3D.camera.position.set(camP.x, camP.y, camP.z);
+            Bus3D.camera.lookAt(lookP.x, lookP.y, lookP.z);
         }
 
         Bus3D.renderer.render(Bus3D.scene, Bus3D.camera);
@@ -1003,9 +1613,9 @@
         if (st.type === 'info' && st.bonusPts && !busState.completed[idx]) {
             markStopCompleted(idx, st.bonusPts, `Entdeckt: ${st.name}`);
         }
-        if (idx === 8 && busState.line === '630') {
+        if (idx === TRANSFER_IDX && busState.line === '630') {
             showBusAnnouncement('🔄 Haltestelle Parkstraße erreicht! Steige hier in die Linie 646 Richtung Forsthaus um!', true);
-        } else if (idx === 11) {
+        } else if (idx === BUS_STOPS.length - 1) {
             showBusAnnouncement('🏁 Endziel Forsthaus erreicht! Öffne das Schachspiel unten!', false);
         }
         renderBusUI();
@@ -1459,16 +2069,61 @@
     //         + WÖWI + ANIME-HELDEN (GOKU, NARUTO, LUFFY) + KI-SCHWÄCHUNG
     // ========================================================================
     const PIECE_GLYPHS = {
-        w: { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙', O: '🦦', G: 'Gojo', W: 'Wöwi', U: 'Goku', A: 'Naruto', L: 'Luffy' },
-        b: { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟', O: '🦦', G: 'Gojo', W: 'Wöwi', U: 'Goku', A: 'Naruto', L: 'Luffy' }
+        w: { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙', O: '🦦', G: 'Gojo', W: 'Wöwi', U: 'Goku', A: 'Naruto', L: 'Luffy', X: 'Schachbot 1. Prototyp', S: 'One Punch Man', M: 'Titan-Wand' },
+        b: { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟', O: '🦦', G: 'Gojo', W: 'Wöwi', U: 'Goku', A: 'Naruto', L: 'Luffy', X: 'Schachbot 1. Prototyp', S: 'One Punch Man', M: 'Titan-Wand' }
     };
-    const PIECE_VALUES = { P: 10, N: 32, B: 33, R: 50, Q: 90, O: 130, L: 145, A: 145, U: 165, G: 220, W: 240, K: 900 };
+    const PIECE_VALUES = { P: 10, N: 32, B: 33, R: 50, Q: 90, O: 130, L: 145, A: 145, U: 165, W: 235, X: 245, S: 255, G: 260, M: 35, K: 900 };
     const FILES = 'abcdefgh';
-    const HERO_TYPES = new Set(['G', 'W', 'U', 'A', 'L']);
+    const HERO_TYPES = new Set(['G', 'W', 'U', 'A', 'L', 'X', 'S']);
     const INFINITY_TYPES = new Set(['G', 'W']);
 
+    function createWallSvg(hp = 3, size = 44) {
+        const bg = hp >= 3 ? '#334155' : (hp === 2 ? '#78350f' : '#7f1d1d');
+        const stroke = hp >= 3 ? '#94a3b8' : (hp === 2 ? '#fbbf24' : '#f87171');
+        const crack = hp === 2
+            ? '<path d="M22 14 L29 28 L25 39" stroke="#fde68a" stroke-width="2" fill="none"/>'
+            : (hp <= 1 ? '<path d="M18 14 L30 29 L24 44 M44 16 L33 27 L41 42" stroke="#fca5a5" stroke-width="2.4" fill="none"/>' : '');
+        return `<svg viewBox="0 0 64 64" width="${size}" height="${size}" class="block drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]" aria-label="Titan-Wand ${hp}/3">
+            <rect x="6" y="8" width="52" height="48" rx="6" fill="${bg}" stroke="${stroke}" stroke-width="3"/>
+            <line x1="6" y1="24" x2="58" y2="24" stroke="${stroke}" stroke-width="1.8" opacity="0.65"/>
+            <line x1="6" y1="40" x2="58" y2="40" stroke="${stroke}" stroke-width="1.8" opacity="0.65"/>
+            <line x1="24" y1="8" x2="24" y2="24" stroke="${stroke}" stroke-width="1.8" opacity="0.65"/>
+            <line x1="42" y1="8" x2="42" y2="24" stroke="${stroke}" stroke-width="1.8" opacity="0.65"/>
+            <line x1="16" y1="24" x2="16" y2="40" stroke="${stroke}" stroke-width="1.8" opacity="0.65"/>
+            <line x1="34" y1="24" x2="34" y2="40" stroke="${stroke}" stroke-width="1.8" opacity="0.65"/>
+            <line x1="50" y1="24" x2="50" y2="40" stroke="${stroke}" stroke-width="1.8" opacity="0.65"/>
+            <line x1="26" y1="40" x2="26" y2="56" stroke="${stroke}" stroke-width="1.8" opacity="0.65"/>
+            ${crack}
+            <rect x="13" y="45" width="38" height="14" rx="5" fill="#020617" stroke="${stroke}" stroke-width="1.4"/>
+            <text x="32" y="55.2" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="900" font-family="monospace">🧱 ${hp}/3</text>
+        </svg>`;
+    }
+
+    function damageWallAt(r, c) {
+        const w = chess.board[r][c];
+        if (!w || w.type !== 'M') return { broken: false, hpLeft: 0 };
+        w.hp = (typeof w.hp === 'number' ? w.hp : 3) - 1;
+        if (w.hp <= 0) {
+            chess.board[r][c] = null;
+            return { broken: true, hpLeft: 0 };
+        }
+        return { broken: false, hpLeft: w.hp };
+    }
+
+    function hasOnePunchManActive() {
+        return findAllPieces(chess.board, 'w', ['S']).length > 0
+            || (findAllPieces(chess.board, 'w', ['X']).length > 0 && chess.protoCopied.includes('saitama'));
+    }
+
+    function hasInfinityProtection(p) {
+        if (!p) return false;
+        if (INFINITY_TYPES.has(p.type)) return true;
+        if (p.type === 'X' && (chess.protoCopied.includes('infinity') || p.protoShield)) return true;
+        return false;
+    }
+
     function isProtectedFromWipe(p) {
-        return p && (p.type === 'K' || p.type === 'G' || p.type === 'W');
+        return p && (p.type === 'K' || p.type === 'G' || p.type === 'W' || p.type === 'X');
     }
 
     function createHeroSvg(type, size = 44) {
@@ -1530,6 +2185,43 @@
                 <text x="32" y="59.2" text-anchor="middle" fill="#fde047" font-size="7" font-weight="800" font-family="monospace">NARUTO</text>
             </svg>`;
         }
+        if (type === 'X') {
+            return `<svg viewBox="0 0 64 64" width="${size}" height="${size}" class="block drop-shadow-[0_0_9px_rgba(52,211,153,0.95)]" aria-label="Schachbot 1. Prototyp">
+                <circle cx="32" cy="32" r="30" fill="#042f2e" stroke="#34d399" stroke-width="2" opacity="0.94"/>
+                <line x1="24" y1="15" x2="19" y2="6" stroke="#22d3ee" stroke-width="2.4" stroke-linecap="round"/>
+                <line x1="40" y1="15" x2="45" y2="6" stroke="#22d3ee" stroke-width="2.4" stroke-linecap="round"/>
+                <circle cx="19" cy="6" r="2.7" fill="#6ee7b7"/>
+                <circle cx="45" cy="6" r="2.7" fill="#6ee7b7"/>
+                <path d="M16 58 C16 44 22 40 32 40 C42 40 48 44 48 58 Z" fill="#1e293b" stroke="#34d399" stroke-width="1.6"/>
+                <circle cx="32" cy="46.5" r="3.8" fill="#22d3ee"/>
+                <circle cx="32" cy="46.5" r="1.7" fill="#ecfeff"/>
+                <rect x="16" y="15" width="32" height="22" rx="6" fill="#0f172a" stroke="#22d3ee" stroke-width="2"/>
+                <rect x="20" y="20" width="24" height="9.5" rx="3" fill="#020617" stroke="#34d399" stroke-width="1.2"/>
+                <circle cx="26.5" cy="24.8" r="2.9" fill="#34d399"/>
+                <circle cx="26.5" cy="24.8" r="1.2" fill="#ecfeff"/>
+                <circle cx="37.5" cy="24.8" r="2.9" fill="#22d3ee"/>
+                <circle cx="37.5" cy="24.8" r="1.2" fill="#ecfeff"/>
+                <path d="M25 33 L39 33" stroke="#34d399" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="3 2"/>
+                <rect x="10" y="51" width="44" height="11" rx="5" fill="#020617" stroke="#34d399" stroke-width="1"/>
+                <text x="32" y="59.2" text-anchor="middle" fill="#6ee7b7" font-size="6.8" font-weight="800" font-family="monospace">PROTO-1</text>
+            </svg>`;
+        }
+        if (type === 'S') {
+            return `<svg viewBox="0 0 64 64" width="${size}" height="${size}" class="block drop-shadow-[0_0_9px_rgba(250,204,21,0.98)]" aria-label="One Punch Man">
+                <circle cx="32" cy="32" r="30" fill="#7f1d1d" stroke="#facc15" stroke-width="2.2" opacity="0.96"/>
+                <path d="M11 58 Q32 42 53 58 L57 43 Q32 33 7 43 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+                <path d="M18 58 C18 45 23 40 32 40 C41 40 46 45 46 58 Z" fill="#facc15" stroke="#dc2626" stroke-width="1.8"/>
+                <ellipse cx="32" cy="27" rx="12" ry="14" fill="#fde7d9" stroke="#d6b49e" stroke-width="1"/>
+                <ellipse cx="26.5" cy="19.5" rx="3.4" ry="1.9" fill="#ffffff" opacity="0.9" transform="rotate(-24 26.5 19.5)"/>
+                <ellipse cx="27.2" cy="27.5" rx="2.6" ry="1.4" fill="#0f172a"/>
+                <ellipse cx="36.8" cy="27.5" rx="2.6" ry="1.4" fill="#0f172a"/>
+                <line x1="28.5" y1="34.5" x2="35.5" y2="34.5" stroke="#78350f" stroke-width="1.7" stroke-linecap="round"/>
+                <circle cx="18.5" cy="48.5" r="5" fill="#dc2626" stroke="#991b1b" stroke-width="1.2"/>
+                <circle cx="45.5" cy="48.5" r="5" fill="#dc2626" stroke="#991b1b" stroke-width="1.2"/>
+                <rect x="8" y="51" width="48" height="11" rx="5" fill="#020617" stroke="#facc15" stroke-width="1.2"/>
+                <text x="32" y="59.2" text-anchor="middle" fill="#fde047" font-size="6.8" font-weight="900" font-family="monospace">SAITAMA</text>
+            </svg>`;
+        }
         return `<svg viewBox="0 0 64 64" width="${size}" height="${size}" class="block drop-shadow-[0_0_8px_rgba(244,63,94,0.9)]" aria-label="Luffy">
             <circle cx="32" cy="32" r="30" fill="#450a0a" stroke="#facc15" stroke-width="2" opacity="0.9"/>
             <path d="M14 59 C14 45 21 40 32 40 C43 40 50 45 50 59 Z" fill="#dc2626" stroke="#facc15" stroke-width="1.5"/>
@@ -1581,9 +2273,178 @@
         gokuCD: 0,
         narutoCD: 0,
         luffyCD: 0,
+        protoCD: 0,
+        saitamaCD: 0,
+        aiWallCD: 0,
+        protoCopied: [],
+        botRage: 0,
+        chatMessages: [],
         fxCells: [],
         fxTimer: null
     };
+
+    const PROTO_POWER_LABELS = {
+        infinity: '♾️ Infinity',
+        gojo: '🔵🔴🟣 Gojo-Techniken',
+        woewi: '🪞 Wöwi-Kopie',
+        goku: '🔥 Kamehameha',
+        naruto: '🌀 Doppelgänger',
+        luffy: '👊 Gatling',
+        saitama: '🥊 Serious Punch 3×3',
+        dotter: '🦦 Turbo-Sprung',
+        tactical: '⚡ Taktik-Boost'
+    };
+
+    const BOT_DIALOGUES = {
+        beginner: {
+            greet: 'Hallo! Ich bin Anfänger-Otter… bitte nicht zu schnell spielen, okay? 🐣',
+            laugh: 'Hey, lach mich nicht aus! Ich lerne die Regeln doch noch! 🥺',
+            slow: 'Ich überlege halt ganz vorsichtig… wo darf der Läufer nochmal hin?',
+            lose: 'Oh nein, sag sowas nicht! Vielleicht gewinne ich ja doch durch Glück!',
+            hero: 'WAS?! Ein echter Gojo?! Gegen mich?! Das ist aber unfair!',
+            compliment: 'Danke! Du bist echt nett – ich geb mein Bestes! 😊',
+            tilted: 'ARGH! Jetzt werde ich nervös und klicke einfach IRGENDWAS!!',
+            eventHeroSpawn: 'Huch! Wo kommt denn dieser Mega-Held auf einmal her?!',
+            eventProtoCopy: 'Schachbot 1. Prototyp kopiert einfach alles?! Wie cool und gruselig!',
+            eventSuperAttack: 'WAH! Mein halbes Brett ist einfach weggepufft!!',
+            eventCheck: 'Hilfe! Mein armer König steht im Schach!',
+            eventCaptureBig: 'Aua! Meine beste Figur ist weg!'
+        },
+        school: {
+            greet: 'Willkommen am Forsthaus! Zeig mal, was du im CFG gelernt hast. 🏫',
+            laugh: 'Haha, erst lachen, wenn ich wirklich matt bin! Aufpassen!',
+            slow: 'Gutes Schach braucht Ruhe – kein Stress im Bus zum Forsthaus!',
+            lose: 'Mutige Ansage! Die Partie ist noch lange nicht vorbei.',
+            hero: 'Gojo am Brett? Das steht aber nicht in der Schulordnung!',
+            compliment: 'Fair play! Genau so mögen wir das am CFG.',
+            tilted: 'So, Schluss mit lustig! Jetzt gibt es Nachsitzen im Schachclub!!',
+            eventHeroSpawn: 'He! Wer hat diesen Superhelden ins Forsthaus gelassen?',
+            eventProtoCopy: 'Der Schachbot 1. Prototyp scannt meine Taktik! Unfairer MINT-Trick!',
+            eventSuperAttack: 'Puh, die Druckwelle hat ja das ganze Klassenbrett aufgeräumt!',
+            eventCheck: 'Schach? Okay, nicht schlecht – kurz konzentrieren.',
+            eventCaptureBig: 'Oh, meine Dame… das tut weh in der Wertung!'
+        },
+        grandmaster: {
+            greet: 'Guten Tag. Ich erwarte eine präzise Partie auf Großmeister-Niveau. 🏆',
+            laugh: 'Amateure lachen. Großmeister berechnen.',
+            slow: 'Qualität erfordert Tiefe. Deine Ungeduld wird dich Punkte kosten.',
+            lose: 'Interessante Hypothese. Mein Silizium bezweifelt sie stark.',
+            hero: 'Satoru Gojo? Eine eklatante Verletzung der FIDE-Turnierregeln!',
+            compliment: 'Ein gebildetes Auge. Ich danke für das Kompliment.',
+            tilted: 'GENUG! Dein Spott ruiniert meine innere Balance – ich greife BLIND an!!',
+            eventHeroSpawn: 'Ein weiterer übermächtiger Held? Welch unsportlicher Zirkus!',
+            eventProtoCopy: 'Fortschrittliche KI-Kopie… der Prototyp ist erschreckend stark!',
+            eventSuperAttack: 'Mein sorgfältig aufgebautes Zentrum – pulverisiert!',
+            eventCheck: 'Ein freches Schach. Die Antwort folgt sofort.',
+            eventCaptureBig: 'Ein schmerzhafter Materialverlust. Sehr ärgerlich.'
+        },
+        starpfish: {
+            greet: 'Blubb! Ich bin Starpfish 910 (4.000 Elo) – mein kleiner Bruder spielt mit 9 Damen! 🐟',
+            laugh: 'FRECHHEIT! Lachst du etwa meine 9 Damen aus?!',
+            slow: 'Ich habe 4.000 Elo! Jede Millisekunde ist reine Genialität!',
+            lose: 'Ich verliere NIEMALS! Meine 9 Damen fressen deine ganze Armee!',
+            hero: 'Gojo?! Der zählt nicht! Warum bleibt meine Dame 1 Feld davor hängen?!',
+            compliment: 'Na gut, wenigstens zeigst du Respekt vor Starpfish 910.',
+            tilted: 'BLUBB-ALARM!! JETZT BIN ICH STOCKSAUER!! ALLE DAMEN VORWÄRTS!!',
+            eventHeroSpawn: 'Stopp! Noch mehr Helden?! Ich rufe gleich meinen großen Bruder Stockfish 19!',
+            eventProtoCopy: 'HEY! Der Prototyp darf nicht einfach unsere Kräfte kopieren!!',
+            eventSuperAttack: 'NEIN! MEINE SCHÖNEN DAMEN!!',
+            eventCheck: 'WIE?! Mein Fisch-König steht im Schach?!',
+            eventCaptureBig: 'Hey, lass meine Damen in Ruhe!!'
+        },
+        stockfish19: {
+            greet: 'Stockfish 19 online. 10.000 Elo. 15 Damen. Bereite dich auf die Niederlage vor. 🦈',
+            laugh: 'WIE KANNST DU MICH AUSLACHEN?! ICH HABE 10.000 ELO!!',
+            slow: 'Meine 15 Damen berechnen das ganze Universum in 0,001 Sekunden!',
+            lose: 'LÄCHERLICH! Niemand schlägt Stockfish 19!',
+            hero: 'Unendlichkeit?! Gojo ist illegal! Ich melde das sofort dem Schiedsrichter!',
+            compliment: 'Natürlich war das ein guter Zug. Ich bin schließlich Stockfish 19.',
+            tilted: 'SYSTEM-ÜBERHITZUNG!! 10.000 ELO AUF 180!! WIE KANN DAS SEIN?!',
+            eventHeroSpawn: 'WARNUNG! Übermächtige Figur entdeckt! Erhöhe Damen-Aggressivität!',
+            eventProtoCopy: 'KRITISCHER FEHLER! Schachbot 1. Prototyp übernimmt sämtliche Kampfmodule!!',
+            eventSuperAttack: 'STOPP! DAS IST EINE FLUCHTECHNIK, KEIN SCHACHZUG!!',
+            eventCheck: 'Fehler… mein König ist bedroht?! Unmöglich!',
+            eventCaptureBig: 'Eine meiner 15 Damen gelöscht! Du bezahlst dafür!'
+        },
+        stockfish1b: {
+            greet: 'Stockfish 19 (1 BILLIARDE ELO • Normale Figuren). Du hast keine Chance. 🌌',
+            laugh: 'Mein Prozessor kocht gleich! Hör auf zu kichern!',
+            slow: 'Ich habe 1.000.000.000.000.000 Elo – das nennt man Taktik-Pause!',
+            lose: 'Mathematisch unmöglich. Meine Gewinnchance beträgt 99,999999%!',
+            hero: 'Selbst mit Gojo und dem Prototyp – gegen 1 Billiarde Elo wird es eng!',
+            compliment: 'Akzeptiert. Eine winzige Anerkennung durch ein menschliches Gehirn.',
+            tilted: 'GALAXIS-TILT!! 1 BILLIARDE ELO KOCHT ÜBER!! ALLES NACH VORNE!!',
+            eventHeroSpawn: 'Meine Sensoren registrieren verbotene Anime-Energie auf dem Brett!',
+            eventProtoCopy: 'ALARM! Schachbot 1. Prototyp hat sich gerade auf Stufe #2 hochgerüstet!!',
+            eventSuperAttack: 'Das bricht alle Gesetze der Schach-Physik!!',
+            eventCheck: 'Schach gegen 1 Billiarde Elo?! Beeindruckend frech!',
+            eventCaptureBig: 'Unerwarteter Verlust in meiner perfekten Berechnung!'
+        }
+    };
+
+    function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+
+    function getBotDlg() {
+        return BOT_DIALOGUES[chess.opponentId] || BOT_DIALOGUES.school;
+    }
+
+    function pushChatMessage(sender, text, isTaunt = false) {
+        chess.chatMessages.push({ sender, text, isTaunt });
+        if (chess.chatMessages.length > 35) chess.chatMessages.shift();
+        renderBotChat();
+    }
+
+    function botReact(eventKey, rageDelta = 0) {
+        const dlg = getBotDlg();
+        if (rageDelta) chess.botRage = Math.max(0, Math.min(100, chess.botRage + rageDelta));
+        const txt = (chess.botRage >= 85 && rageDelta > 0 && Math.random() < 0.55) ? dlg.tilted : (dlg[eventKey] || dlg.greet);
+        pushChatMessage('bot', txt, chess.botRage >= 60);
+    }
+
+    function renderBotChat() {
+        const opp = currentOpponent();
+        const nameEl = el('chess-bot-chat-name');
+        const moodEl = el('chess-bot-mood');
+        const pctEl = el('chess-bot-rage-pct');
+        const barEl = el('chess-bot-rage-bar');
+        const logEl = el('chess-bot-chat-log');
+        if (nameEl) nameEl.textContent = `${opp.icon} ${opp.name} (${opp.eloLabel})`;
+        if (pctEl) pctEl.textContent = `${Math.round(chess.botRage)}%`;
+        if (barEl) barEl.style.width = `${Math.round(chess.botRage)}%`;
+        if (moodEl) {
+            if (chess.botRage >= 85) {
+                moodEl.textContent = '🤬 VOLL AUF 180!';
+                moodEl.className = 'text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-rose-700 border border-yellow-300 text-yellow-100 shrink-0 animate-pulse';
+            } else if (chess.botRage >= 55) {
+                moodEl.textContent = '😠 Sauer!';
+                moodEl.className = 'text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-orange-900/90 border border-orange-400 text-orange-200 shrink-0';
+            } else if (chess.botRage >= 25) {
+                moodEl.textContent = '😒 Genervt';
+                moodEl.className = 'text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-900/85 border border-amber-400 text-amber-200 shrink-0';
+            } else {
+                moodEl.textContent = '😌 Entspannt';
+                moodEl.className = 'text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-900/80 border border-emerald-400/60 text-emerald-200 shrink-0';
+            }
+        }
+        if (logEl) {
+            if (!chess.chatMessages.length) {
+                logEl.innerHTML = `<div class="text-slate-500 text-center py-2">Sag hallo oder ärgere den Bot!</div>`;
+                return;
+            }
+            logEl.innerHTML = chess.chatMessages.map(m => {
+                if (m.sender === 'player') {
+                    return `<div class="flex justify-end"><div class="max-w-[85%] px-2.5 py-1 rounded-xl bg-sky-700/85 border border-sky-400/50 text-white"><strong>Du:</strong> ${escapeHtml(m.text)}</div></div>`;
+                }
+                const cls = m.isTaunt
+                    ? 'bg-rose-950/90 border-rose-400/65 text-rose-100'
+                    : 'bg-slate-800/95 border-slate-600/70 text-slate-100';
+                return `<div class="flex justify-start"><div class="max-w-[88%] px-2.5 py-1 rounded-xl border ${cls}"><strong>${opp.icon} ${escapeHtml(opp.name)}:</strong> ${escapeHtml(m.text)}</div></div>`;
+            }).join('');
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+    }
 
     function currentOpponent() {
         return CHESS_OPPONENTS[chess.opponentId] || CHESS_OPPONENTS.school;
@@ -1647,7 +2508,8 @@
     }
 
     function getGojoCasters(board = chess.board) {
-        return findAllPieces(board, 'w', ['G', 'W']);
+        const types = chess.protoCopied.includes('gojo') ? ['G', 'W', 'X'] : ['G', 'W'];
+        return findAllPieces(board, 'w', types);
     }
 
     function getGojoPowerCount(board = chess.board) {
@@ -1655,12 +2517,34 @@
     }
 
     function getPrimaryCaster(types = ['G', 'W']) {
+        const expanded = [...types];
+        if ((types.includes('G') || types.includes('W')) && chess.protoCopied.includes('gojo') && !expanded.includes('X')) expanded.push('X');
+        if (types.includes('W') && chess.protoCopied.includes('woewi') && !expanded.includes('X')) expanded.push('X');
+        if (types.includes('U') && chess.protoCopied.includes('goku') && !expanded.includes('X')) expanded.push('X');
+        if (types.includes('A') && chess.protoCopied.includes('naruto') && !expanded.includes('X')) expanded.push('X');
+        if (types.includes('L') && chess.protoCopied.includes('luffy') && !expanded.includes('X')) expanded.push('X');
+        if (types.includes('S') && chess.protoCopied.includes('saitama') && !expanded.includes('X')) expanded.push('X');
         if (chess.selected) {
             const p = chess.board[chess.selected.r][chess.selected.c];
-            if (p && p.color === 'w' && types.includes(p.type)) return { r: chess.selected.r, c: chess.selected.c };
+            if (p && p.color === 'w' && expanded.includes(p.type)) return { r: chess.selected.r, c: chess.selected.c };
         }
-        const list = findAllPieces(chess.board, 'w', types);
+        const list = findAllPieces(chess.board, 'w', expanded);
         return list.length ? { r: list[0].r, c: list[0].c } : null;
+    }
+
+    function protoAbsorbPieceType(pType) {
+        const added = [];
+        const add = (k) => { if (!chess.protoCopied.includes(k)) { chess.protoCopied.push(k); added.push(PROTO_POWER_LABELS[k] || k); } };
+        if (pType === 'G') { add('infinity'); add('gojo'); }
+        else if (pType === 'W') { add('infinity'); add('gojo'); add('woewi'); }
+        else if (pType === 'U') add('goku');
+        else if (pType === 'A') add('naruto');
+        else if (pType === 'L') add('luffy');
+        else if (pType === 'S') add('saitama');
+        else if (pType === 'O') add('dotter');
+        else if (pType === 'X') { add('tactical'); }
+        else add('tactical');
+        return added;
     }
 
     function triggerFx(cells, durationMs = 780) {
@@ -1686,7 +2570,7 @@
             if (!target) {
                 moves.push({ fr: r, fc: c, tr, tc, capture: false, special });
             } else if (target.color === enemy) {
-                if (INFINITY_TYPES.has(target.type)) {
+                if (hasInfinityProtection(target)) {
                     if (includeInfinityAttempts) moves.push({ fr: r, fc: c, tr, tc, capture: false, infinityBlocked: true, special: true });
                 } else {
                     moves.push({ fr: r, fc: c, tr, tc, capture: true, special });
@@ -1694,8 +2578,8 @@
             }
         };
 
-        // Wöwi & Dotter: Dame + Springer + ÜBER ALLE FIGUREN SPRINGEN!
-        if (p.type === 'W' || p.type === 'O') {
+        // Schachbot 1. Prototyp (#2 Stärkster), Wöwi & Dotter: Dame + Springer + ÜBER ALLE FIGUREN SPRINGEN!
+        if (p.type === 'X' || p.type === 'W' || p.type === 'O') {
             const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]];
             for (const [dr, dc] of dirs) {
                 let jumpedAny = false;
@@ -1703,7 +2587,7 @@
                     const tr = r + dr * step, tc = c + dc * step;
                     if (!inBounds(tr, tc)) break;
                     const target = board[tr][tc];
-                    if (!target || (target.color === enemy && !INFINITY_TYPES.has(target.type))) {
+                    if (!target || (target.color === enemy && !hasInfinityProtection(target))) {
                         moves.push({ fr: r, fc: c, tr, tc, capture: !!target, special: jumpedAny });
                     }
                     if (target) jumpedAny = true;
@@ -1713,8 +2597,11 @@
             return moves;
         }
 
-        // Gojo & Goku: Dame + Springer
-        if (p.type === 'G' || p.type === 'U') {
+        // Titan-Wand ist unbeweglich (blockiert Gleitfiguren, braucht 3 Züge zum Zerstören!)
+        if (p.type === 'M') return [];
+
+        // Gojo, Goku & One Punch Man (Saitama): Dame + Springer
+        if (p.type === 'G' || p.type === 'U' || p.type === 'S') {
             for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]]) {
                 for (let step = 1; step <= 7; step++) {
                     const tr = r + dr * step, tc = c + dc * step;
@@ -1722,7 +2609,7 @@
                     const target = board[tr][tc];
                     if (!target) moves.push({ fr: r, fc: c, tr, tc, capture: false, special: false });
                     else {
-                        if (target.color === enemy && !INFINITY_TYPES.has(target.type)) moves.push({ fr: r, fc: c, tr, tc, capture: true, special: false });
+                        if (target.color === enemy && !hasInfinityProtection(target)) moves.push({ fr: r, fc: c, tr, tc, capture: true, special: false });
                         break;
                     }
                 }
@@ -1740,7 +2627,7 @@
                     const target = board[tr][tc];
                     if (!target) moves.push({ fr: r, fc: c, tr, tc, capture: false, special: false });
                     else {
-                        if (target.color === enemy && !INFINITY_TYPES.has(target.type)) moves.push({ fr: r, fc: c, tr, tc, capture: true, special: false });
+                        if (target.color === enemy && !hasInfinityProtection(target)) moves.push({ fr: r, fc: c, tr, tc, capture: true, special: false });
                         break;
                     }
                 }
@@ -1759,7 +2646,7 @@
                     const target = board[tr][tc];
                     if (!target) moves.push({ fr: r, fc: c, tr, tc, capture: false, special: false });
                     else {
-                        if (target.color === enemy && !INFINITY_TYPES.has(target.type)) moves.push({ fr: r, fc: c, tr, tc, capture: true, special: false });
+                        if (target.color === enemy && !hasInfinityProtection(target)) moves.push({ fr: r, fc: c, tr, tc, capture: true, special: false });
                         break;
                     }
                 }
@@ -1780,14 +2667,14 @@
             }
             if (pawnJumpOn && inBounds(r + dir, c) && board[r + dir][c] && inBounds(r + 2 * dir, c)) {
                 const land = board[r + 2 * dir][c];
-                if (!land || (land.color === enemy && !INFINITY_TYPES.has(land.type))) {
+                if (!land || (land.color === enemy && !hasInfinityProtection(land))) {
                     moves.push({ fr: r, fc: c, tr: r + 2 * dir, tc: c, capture: !!land, special: true });
                 }
             }
             for (const dc of [-1, 1]) {
                 const tr = r + dir, tc = c + dc;
                 if (inBounds(tr, tc) && board[tr][tc] && board[tr][tc].color === enemy) {
-                    if (INFINITY_TYPES.has(board[tr][tc].type)) {
+                    if (hasInfinityProtection(board[tr][tc])) {
                         if (includeInfinityAttempts) moves.push({ fr: r, fc: c, tr, tc, capture: false, infinityBlocked: true, special: true });
                     } else {
                         moves.push({ fr: r, fc: c, tr, tc, capture: true, special: false });
@@ -1814,7 +2701,7 @@
                     if (!target) moves.push({ fr: r, fc: c, tr, tc, capture: false, special: false });
                     else {
                         if (target.color === enemy) {
-                            if (INFINITY_TYPES.has(target.type)) {
+                            if (hasInfinityProtection(target)) {
                                 if (includeInfinityAttempts) moves.push({ fr: r, fc: c, tr, tc, capture: false, infinityBlocked: true, special: true });
                             } else {
                                 moves.push({ fr: r, fc: c, tr, tc, capture: true, special: false });
@@ -1848,7 +2735,7 @@
 
     function isSquareAttacked(board, tr, tc, byColor) {
         const target = board[tr][tc];
-        if (target && INFINITY_TYPES.has(target.type)) return false;
+        if (target && hasInfinityProtection(target)) return false;
         for (let r = 0; r < 8; r++) {
             for (let c = 0; c < 8; c++) {
                 const p = board[r][c];
@@ -1896,7 +2783,7 @@
         const piece = nb[mv.fr][mv.fc];
         if (!piece) return nb;
         const target = nb[mv.tr][mv.tc];
-        if (target && INFINITY_TYPES.has(target.type)) {
+        if (target && hasInfinityProtection(target)) {
             const stop = resolveInfinityStop(nb, mv);
             nb[mv.fr][mv.fc] = null;
             piece.moved = true;
@@ -1950,7 +2837,11 @@
             gojoRedCD: chess.gojoRedCD,
             gokuCD: chess.gokuCD,
             narutoCD: chess.narutoCD,
-            luffyCD: chess.luffyCD
+            luffyCD: chess.luffyCD,
+            protoCD: chess.protoCD,
+            saitamaCD: chess.saitamaCD,
+            aiWallCD: chess.aiWallCD,
+            protoCopied: [...chess.protoCopied]
         });
         if (chess.history.length > 40) chess.history.shift();
     }
@@ -1961,6 +2852,8 @@
         if (chess.gokuCD > 0) chess.gokuCD -= 1;
         if (chess.narutoCD > 0) chess.narutoCD -= 1;
         if (chess.luffyCD > 0) chess.luffyCD -= 1;
+        if (chess.protoCD > 0) chess.protoCD -= 1;
+        if (chess.saitamaCD > 0) chess.saitamaCD -= 1;
     }
 
     function showBossDefeatDialogue(opp) {
@@ -2042,16 +2935,23 @@
         const piece = chess.board[mv.fr][mv.fc];
         const target = chess.board[mv.tr][mv.tc];
 
-        if (target && INFINITY_TYPES.has(target.type)) {
+        if (target && hasInfinityProtection(target)) {
             const stop = resolveInfinityStop(chess.board, mv);
             const tName = PIECE_GLYPHS[target.color][target.type];
+            const isOneShotShield = target.type === 'X' && !chess.protoCopied.includes('infinity');
+            if (isOneShotShield) target.protoShield = false;
             chess.board[mv.fr][mv.fc] = null;
             piece.moved = true;
             chess.board[stop.r][stop.c] = piece;
-            chess.moveLog.push(`♾️ ${PIECE_GLYPHS[piece.color][piece.type]}→${tName} (1 Feld davor!)`);
+            chess.moveLog.push(isOneShotShield
+                ? `🛡️ ${PIECE_GLYPHS[piece.color][piece.type]}→${tName} (Prototyp-Schild!)`
+                : `♾️ ${PIECE_GLYPHS[piece.color][piece.type]}→${tName} (1 Feld davor!)`);
             chess.selected = null; chess.legalMoves = []; chess.hintMove = null;
-            chess.statusOverride = `♾️ UNENDLICHKEIT! ${PIECE_GLYPHS[piece.color][piece.type]} prallt ab und bleibt 1 Feld vor ${tName} stehen!`;
+            chess.statusOverride = isOneShotShield
+                ? `🛡️ PROTOTYP-SCHILD! ${tName} hat den Angriff von ${PIECE_GLYPHS[piece.color][piece.type]} abgewehrt!`
+                : `♾️ UNENDLICHKEIT! ${PIECE_GLYPHS[piece.color][piece.type]} prallt ab und bleibt 1 Feld vor ${tName} stehen!`;
             triggerFx([{ r: mv.tr, c: mv.tc, type: 'infinity' }, { r: stop.r, c: stop.c, type: 'infinity' }], 900);
+            botReact('eventSuperAttack', 10);
             playSfx('success');
             chess.shieldActive = false; chess.turn = 'w';
             chess.movesLeftThisTurn = chess.cheats.doubleMove ? 2 : 1;
@@ -2059,12 +2959,32 @@
             return;
         }
 
-        if (target && piece.color === 'w') chess.capturedByWhite.push(PIECE_GLYPHS[target.color][target.type]);
+        if (target && target.type === 'M') {
+            const res = damageWallAt(mv.tr, mv.tc);
+            chess.selected = null; chess.legalMoves = []; chess.hintMove = null;
+            if (!res.broken) {
+                chess.moveLog.push(`🧱 Wand ${FILES[mv.tc]}${8 - mv.tr} (${res.hpLeft}/3 übrig)`);
+                chess.statusOverride = `🧱 TITAN-WAND HÄLT STAND! Noch ${res.hpLeft} ${res.hpLeft === 1 ? 'Zug' : 'Züge'} zum Zerstören!`;
+                triggerFx([{ r: mv.tr, c: mv.tc, type: 'red' }], 650);
+                playSfx('error');
+                finishWhiteAction(false);
+                return;
+            }
+            chess.moveLog.push(`💥 Titan-Wand ${FILES[mv.tc]}${8 - mv.tr} zertrümmert!`);
+            chess.statusOverride = `💥 Titan-Wand nach 3 Treffern komplett zerstört!`;
+        }
+
+        if (target && piece.color === 'w') {
+            chess.capturedByWhite.push(PIECE_GLYPHS[target.color][target.type]);
+            if (piece.type === 'X') protoAbsorbPieceType(target.type);
+            if ((PIECE_VALUES[target.type] || 10) >= 90) botReact('eventCaptureBig', 14);
+        }
         chess.board = applyMoveToBoard(chess.board, mv);
         chess.moveLog.push(formatMove(mv, piece));
         chess.selected = null; chess.legalMoves = []; chess.hintMove = null;
         playSfx(mv.capture ? 'success' : 'click');
 
+        if (piece.color === 'w' && isInCheck(chess.board, 'b')) botReact('eventCheck', 10);
         if (checkEndOfGame()) { renderChess(); return; }
         if (chess.turn === 'w') {
             chess.statusOverride = null;
@@ -2132,6 +3052,11 @@
         const candidates = [];
         for (const cell of area) {
             const p = chess.board[cell.r][cell.c];
+            if (p && p.type === 'M') {
+                const wr = damageWallAt(cell.r, cell.c);
+                if (wr.broken) destroyed += 1;
+                continue;
+            }
             if (p && !isProtectedFromWipe(p)) {
                 candidates.push({ r: cell.r, c: cell.c, piece: p, dist: Math.hypot(cell.r - cr, cell.c - cc) });
             }
@@ -2245,6 +3170,10 @@
         const fx = cells.map(c => ({ r: c.r, c: c.c, type: 'purple' }));
         for (const c of cells) {
             const p = chess.board[c.r][c.c];
+            if (p && p.type === 'M') {
+                if (damageWallAt(c.r, c.c).broken) destroyed += 1;
+                continue;
+            }
             if (p && !isProtectedFromWipe(p)) {
                 destroyed += 1;
                 if (p.color === 'b') chess.capturedByWhite.push(PIECE_GLYPHS.b[p.type]);
@@ -2304,6 +3233,10 @@
         const fx = cells.map(c => ({ r: c.r, c: c.c, type: 'blue' }));
         for (const c of cells) {
             const p = chess.board[c.r][c.c];
+            if (p && p.type === 'M') {
+                if (damageWallAt(c.r, c.c).broken) destroyed += 1;
+                continue;
+            }
             if (p && p.color === 'b' && p.type !== 'K') {
                 destroyed += 1;
                 chess.capturedByWhite.push(PIECE_GLYPHS.b[p.type]);
@@ -2318,6 +3251,136 @@
         playSfx('success');
         finishWhiteAction(true);
     }
+
+    function castProtoCopy(tr, tc) {
+        const target = chess.board[tr][tc];
+        if (!target || target.type === 'K') {
+            chess.statusOverride = '🔍 Klicke eine beliebige Figur (außer König), um alle ihre Kräfte zu kopieren!';
+            playSfx('error'); renderChess(); return;
+        }
+        pushHistory();
+        const added = protoAbsorbPieceType(target.type);
+        for (const xp of findAllPieces(chess.board, 'w', ['X'])) xp.piece.protoShield = true;
+        chess.mode = 'play';
+        const lbl = PIECE_GLYPHS[target.color][target.type];
+        chess.moveLog.push(`🤖 Prototyp kopiert ${lbl}`);
+        chess.statusOverride = added.length
+            ? `🤖 PROTO-1 SCAN KOMPLETT! Neue Kräfte kopiert: ${added.join(', ')}!`
+            : `🤖 PROTO-1 hat ${lbl} bereits im System (Prototyp-Schild neu geladen!).`;
+        triggerFx([{ r: tr, c: tc, type: 'infinity' }], 850);
+        botReact('eventProtoCopy', 18);
+        playSfx('success');
+        renderChess();
+    }
+
+    window.chessProtoScanAll = function () {
+        if (chess.gameOver) return;
+        const protos = findAllPieces(chess.board, 'w', ['X']);
+        if (!protos.length) return;
+        pushHistory();
+        let allAdded = [];
+        const fx = protos.map(p => ({ r: p.r, c: p.c, type: 'infinity' }));
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                const p = chess.board[r][c];
+                if (p && p.type !== 'K') {
+                    const a = protoAbsorbPieceType(p.type);
+                    if (a.length) {
+                        allAdded.push(...a);
+                        fx.push({ r, c, type: 'infinity' });
+                    }
+                }
+            }
+        }
+        protos.forEach(p => { p.piece.protoShield = true; });
+        chess.mode = 'play';
+        chess.moveLog.push(`⚡ Prototyp: Alle Brett-Kräfte gescannt!`);
+        chess.statusOverride = allAdded.length
+            ? `⚡ MEGA-SCAN! Schachbot 1. Prototyp besitzt jetzt: ${[...new Set(allAdded)].join(', ')}!`
+            : `⚡ Alle Brett-Kräfte sind bereits kopiert! Prototyp-Schild frisch aufgeladen!`;
+        triggerFx(fx, 950);
+        botReact('eventProtoCopy', 22);
+        playSfx('success');
+        renderChess();
+    };
+
+    window.chessCastProtoOverdrive = function () {
+        if (chess.gameOver || chess.turn !== 'w') return;
+        const proto = getPrimaryCaster(['X']);
+        if (!proto) return;
+        if (chess.protoCD > 0) {
+            chess.statusOverride = `💥 Prototyp-Overdrive braucht noch ${chess.protoCD} Züge!`;
+            playSfx('error'); renderChess(); return;
+        }
+        const area = getScaledArea(proto.r, proto.c, 1);
+        pushHistory();
+        let destroyed = 0;
+        for (const cell of area) {
+            const p = chess.board[cell.r][cell.c];
+            if (p && p.type === 'M') {
+                if (damageWallAt(cell.r, cell.c).broken) destroyed += 1;
+                continue;
+            }
+            if (p && p.color === 'b' && p.type !== 'K') {
+                destroyed += 1;
+                chess.capturedByWhite.push(PIECE_GLYPHS.b[p.type]);
+                protoAbsorbPieceType(p.type);
+                chess.board[cell.r][cell.c] = null;
+            }
+        }
+        for (const xp of findAllPieces(chess.board, 'w', ['X'])) xp.piece.protoShield = true;
+        chess.protoCD = 2;
+        chess.moveLog.push(`💥 Prototyp-Overdrive (${destroyed} weg!)`);
+        chess.statusOverride = `💥 PROTOTYP-OVERDRIVE! ${destroyed} Gegner im 3×3-EMP ausgelöscht + Schild aktiv + Bonus-Zug!`;
+        triggerFx(area.map(a => ({ r: a.r, c: a.c, type: 'blue' })), 900);
+        botReact('eventSuperAttack', 20);
+        playSfx('success');
+        if (checkEndOfGame()) { renderChess(); return; }
+        renderChess();
+    };
+
+    window.chessTauntBot = function (kind) {
+        const playerLines = {
+            laugh: 'Hahahaha! 😂 Schau dir deine Züge an!',
+            slow: '🐢 Mach mal schneller, ich schlaf gleich ein!',
+            lose: '🔥 Du verlierst sowieso gegen mich!',
+            hero: '😎 Ich hab Gojo & Schachbot 1. Prototyp auf meiner Seite!',
+            compliment: '🤝 Okay, das war echt ein guter Zug!'
+        };
+        const rageDeltas = { laugh: 20, slow: 16, lose: 24, hero: 22, compliment: -18 };
+        pushChatMessage('player', playerLines[kind] || 'Hey!', kind !== 'compliment');
+        playSfx(kind === 'compliment' ? 'click' : 'success');
+        setTimeout(() => botReact(kind, rageDeltas[kind] || 12), 180);
+    };
+
+    window.chessSendChatMessage = function (ev) {
+        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+        const inp = el('chess-chat-input');
+        if (!inp) return;
+        const msg = inp.value.trim();
+        if (!msg) return;
+        inp.value = '';
+        pushChatMessage('player', msg, true);
+        playSfx('click');
+
+        const lower = msg.toLowerCase();
+        let eventKey = 'lose', delta = 12;
+        if (/danke|gut|stark|sorry|entschuldig|nett|respekt|gg|nice/.test(lower)) {
+            eventKey = 'compliment'; delta = -15;
+        } else if (/gojo|wöwi|woewi|prototyp|proto|dotter|goku|naruto|luffy|cheat|hack/.test(lower)) {
+            eventKey = 'hero'; delta = 22;
+        } else if (/langsam|schlaf|schnell|zeit|gähn/.test(lower)) {
+            eventKey = 'slow'; delta = 18;
+        } else if (/haha|lol|lach|noob|schlecht|dumm|idiot|loser|opfer|easy|einfach|lauch|witz/.test(lower)) {
+            eventKey = 'laugh'; delta = 26;
+        } else if (/hallo|hi|hey|moin|servus/.test(lower)) {
+            eventKey = 'greet'; delta = 0;
+        } else if (/verlier|platt|schachmatt|besieg|gewinn|zerstör/.test(lower)) {
+            eventKey = 'lose'; delta = 22;
+        }
+
+        setTimeout(() => botReact(eventKey, delta), 220);
+    };
 
     window.chessCastNarutoClones = function () {
         if (chess.gameOver || chess.turn !== 'w') return;
@@ -2352,6 +3415,10 @@
         let destroyed = 0;
         for (const c of area) {
             const p = chess.board[c.r][c.c];
+            if (p && p.type === 'M') {
+                if (damageWallAt(c.r, c.c).broken) destroyed += 1;
+                continue;
+            }
             if (p && p.color === 'b' && p.type !== 'K') {
                 destroyed += 1;
                 chess.capturedByWhite.push(PIECE_GLYPHS.b[p.type]);
@@ -2365,6 +3432,40 @@
         playSfx('success');
         finishWhiteAction(true);
     };
+
+    function castSaitamaPunch(cr, cc) {
+        const saitama = getPrimaryCaster(['S']);
+        if (!saitama) { chess.statusOverride = '🥊 Setze erst One Punch Man (oder kopiere ihn mit Prototyp)!'; chess.mode = 'play'; renderChess(); return; }
+        if (chess.saitamaCD > 0) { chess.statusOverride = `🥊 Serious Punch braucht noch ${chess.saitamaCD} Züge!`; playSfx('error'); renderChess(); return; }
+        const area = getScaledArea(cr, cc, 1);
+        pushHistory();
+        let destroyed = 0, wallHits = 0, wallBreaks = 0;
+        for (const cell of area) {
+            const p = chess.board[cell.r][cell.c];
+            if (!p) continue;
+            // Nur der eigene weiße König bleibt verschont, damit du dich nicht selbst matt setzt!
+            if (p.color === 'w' && p.type === 'K') continue;
+            if (p.type === 'M') {
+                const wr = damageWallAt(cell.r, cell.c);
+                wallHits += 1;
+                if (wr.broken) { wallBreaks += 1; destroyed += 1; }
+                continue;
+            }
+            // ZERSTÖRT ALLES ANDERE, EGAL WAS (inkl. Damen, Gegner-König, Gojo, Wöwi, PROTO-1, eigene & feindliche Figuren)!
+            if (p.color === 'b') chess.capturedByWhite.push(PIECE_GLYPHS.b[p.type]);
+            chess.board[cell.r][cell.c] = null;
+            destroyed += 1;
+        }
+        chess.saitamaCD = 2;
+        chess.mode = 'play';
+        const wallNote = wallHits > 0 ? ` (${wallHits} Wand-Treffer, ${wallBreaks} zerstört)` : '';
+        chess.moveLog.push(`🥊 Serious Punch 3×3 → ${FILES[cc]}${8 - cr} (${destroyed} vernichtet!)`);
+        chess.statusOverride = `🥊 SERIOUS PUNCH 3×3!! ${destroyed} Figuren komplett vernichtet — EGAL WAS!${wallNote}`;
+        triggerFx(area.map(a => ({ r: a.r, c: a.c, type: 'red' })), 1050);
+        botReact('eventSuperAttack', 25);
+        playSfx('success');
+        finishWhiteAction(true);
+    }
 
     // ------------------------------------------------------------------------
     // Schnelle starke Alpha-Beta-KI + Cheat „KI schwächen“
@@ -2413,6 +3514,52 @@
             executeMove(pool[0]);
             return;
         }
+
+        // GEGNER-KONTER: Nur gegen One Punch Man kann der Bot 3-Züge-Titanwände (3/3) bauen!
+        const bWalls = findAllPieces(chess.board, 'b', ['M']);
+        if (hasOnePunchManActive() && bWalls.length < 4 && chess.aiWallCD <= 0 && !chess.cheats.dumbAI) {
+            const bKing = findKing(chess.board, 'b');
+            const saitama = findAllPieces(chess.board, 'w', ['S', 'X'])[0] || { r: 7, c: 4 };
+            const candSpots = [];
+            if (bKing) {
+                for (let dr = -2; dr <= 2; dr++) {
+                    for (let dc = -2; dc <= 2; dc++) {
+                        if (dr === 0 && dc === 0) continue;
+                        const nr = bKing.r + dr, nc = bKing.c + dc;
+                        if (inBounds(nr, nc) && !chess.board[nr][nc]) {
+                            const distToS = Math.hypot(nr - saitama.r, nc - saitama.c);
+                            const distToK = Math.hypot(dr, dc);
+                            candSpots.push({ r: nr, c: nc, score: distToS * 1.2 + distToK * 0.8 });
+                        }
+                    }
+                }
+            }
+            if (!candSpots.length) {
+                for (let r = 1; r <= 4; r++) {
+                    for (let c = 0; c < 8; c++) {
+                        if (!chess.board[r][c]) candSpots.push({ r, c, score: Math.hypot(r - saitama.r, c - saitama.c) });
+                    }
+                }
+            }
+            if (candSpots.length) {
+                candSpots.sort((a, b) => a.score - b.score);
+                const pick = candSpots[0];
+                pushHistory();
+                chess.board[pick.r][pick.c] = { color: 'b', type: 'M', hp: 3, maxHp: 3, moved: true };
+                chess.aiWallCD = 2;
+                const sqName = `${FILES[pick.c]}${8 - pick.r}`;
+                chess.moveLog.push(`🧱 Bot baut Titan-Wand (3/3) auf ${sqName}`);
+                chess.statusOverride = `🧱 GEGNER-KONTER! Titan-Wand (3/3) auf ${sqName} — braucht 3 Züge zum Zerstören!`;
+                triggerFx([{ r: pick.r, c: pick.c, type: 'red' }], 850);
+                pushChatMessage('bot', `🧱 HA! Gegen One Punch Man stelle ich eine 3-Züge-Titanwand auf ${sqName}! Die kriegst du erst nach 3 Treffern kaputt!`, true);
+                playSfx('error');
+                chess.shieldActive = false; chess.turn = 'w';
+                chess.movesLeftThisTurn = chess.cheats.doubleMove ? 2 : 1;
+                renderChess();
+                return;
+            }
+        }
+        if (chess.aiWallCD > 0) chess.aiWallCD -= 1;
 
         const quickScore = (mv) => {
             const vic = chess.board[mv.tr][mv.tc];
@@ -2478,10 +3625,11 @@
                     sc = wWorst;
                 }
             }
-            sc += (Math.random() - 0.5) * opp.randomNoise;
+            sc += (Math.random() - 0.5) * (opp.randomNoise + (chess.botRage >= 85 ? 16 : 0));
             if (sc > bestScore) { bestScore = sc; bestList = [mv]; }
             else if (Math.abs(sc - bestScore) < 1.2) bestList.push(mv);
         }
+        if (chess.botRage >= 85 && Math.random() < 0.32) botReact('tilted', 0);
         executeMove(bestList[Math.floor(Math.random() * bestList.length)] || candidates[0]);
     }
 
@@ -2494,7 +3642,9 @@
         placeWoewi: 'W',
         placeGoku: 'U',
         placeNaruto: 'A',
-        placeLuffy: 'L'
+        placeLuffy: 'L',
+        placeProto: 'X',
+        placeSaitama: 'S'
     };
 
     function onSquareClick(r, c) {
@@ -2506,17 +3656,21 @@
         if (chess.mode === 'gojoPurple') { castGojoPurple(r, c); return; }
         if (chess.mode === 'woewiCopy') { castWoewiCopy(r, c); return; }
         if (chess.mode === 'gokuKame') { castGokuKamehameha(r, c); return; }
+        if (chess.mode === 'protoCopy') { castProtoCopy(r, c); return; }
+        if (chess.mode === 'saitamaPunch') { castSaitamaPunch(r, c); return; }
 
         if (PLACE_MODE_MAP[chess.mode]) {
             const pType = PLACE_MODE_MAP[chess.mode];
             if (!p || (p.color === 'w' && p.type !== 'K')) {
                 pushHistory();
-                chess.board[r][c] = { color: 'w', type: pType, moved: false };
-                // Bleib im Platzier-Modus, wenn kein Limit? Nein, sauber platzieren und sofort spielbar — per Klick wieder wählbar!
+                chess.board[r][c] = pType === 'X'
+                    ? { color: 'w', type: 'X', moved: false, protoShield: true }
+                    : { color: 'w', type: pType, moved: false };
                 chess.mode = 'play';
                 const lbl = PIECE_GLYPHS.w[pType];
                 chess.statusOverride = `✨ ${lbl} auf ${FILES[c]}${8 - r} hinzugefügt! (Kein Limit – setze beliebig viele!)`;
                 triggerFx([{ r, c, type: 'infinity' }], 650);
+                botReact('eventHeroSpawn', 12);
                 playSfx('success');
                 renderChess();
             }
@@ -2584,20 +3738,48 @@
             }
         }
 
+        const protoBar = el('proto-ability-bar');
+        const protoAvatar = el('proto-bar-avatar');
+        const protos = findAllPieces(chess.board, 'w', ['X']);
+        const hasProto = protos.length > 0;
+
+        if (protoBar) {
+            protoBar.classList.toggle('hidden', !hasProto);
+            if (hasProto) {
+                if (protoAvatar && !protoAvatar.innerHTML) protoAvatar.innerHTML = createHeroSvg('X', 30);
+                const listEl = el('proto-copied-list');
+                if (listEl) {
+                    listEl.textContent = chess.protoCopied.length
+                        ? `Kopiert: ${chess.protoCopied.map(k => PROTO_POWER_LABELS[k] || k).join(' • ')}`
+                        : 'Kopiert: Basis (Dame+Springer+Sprung+Schild)';
+                }
+                const cdEl = el('proto-cd');
+                if (cdEl) cdEl.textContent = chess.protoCD === 0 ? 'Bereit' : `CD: ${chess.protoCD}`;
+                const oBtn = el('btn-proto-overdrive');
+                if (oBtn) {
+                    oBtn.disabled = chess.protoCD > 0 || chess.gameOver;
+                    oBtn.classList.toggle('opacity-45', chess.protoCD > 0);
+                }
+            }
+        }
+
         if (animeBar) {
-            const hasW = findAllPieces(chess.board, 'w', ['W']).length > 0;
-            const hasU = findAllPieces(chess.board, 'w', ['U']).length > 0;
-            const hasA = findAllPieces(chess.board, 'w', ['A']).length > 0;
-            const hasL = findAllPieces(chess.board, 'w', ['L']).length > 0;
-            const anyAnime = hasW || hasU || hasA || hasL;
+            const hasW = findAllPieces(chess.board, 'w', ['W']).length > 0 || (hasProto && chess.protoCopied.includes('woewi'));
+            const hasU = findAllPieces(chess.board, 'w', ['U']).length > 0 || (hasProto && chess.protoCopied.includes('goku'));
+            const hasA = findAllPieces(chess.board, 'w', ['A']).length > 0 || (hasProto && chess.protoCopied.includes('naruto'));
+            const hasL = findAllPieces(chess.board, 'w', ['L']).length > 0 || (hasProto && chess.protoCopied.includes('luffy'));
+            const hasS = findAllPieces(chess.board, 'w', ['S']).length > 0 || (hasProto && chess.protoCopied.includes('saitama'));
+            const anyAnime = hasW || hasU || hasA || hasL || hasS;
             animeBar.classList.toggle('hidden', !anyAnime);
             if (el('btn-woewi-copy')) el('btn-woewi-copy').classList.toggle('hidden', !hasW);
             if (el('btn-goku-kame')) el('btn-goku-kame').classList.toggle('hidden', !hasU);
             if (el('btn-naruto-clone')) el('btn-naruto-clone').classList.toggle('hidden', !hasA);
             if (el('btn-luffy-gatling')) el('btn-luffy-gatling').classList.toggle('hidden', !hasL);
+            if (el('btn-saitama-punch')) el('btn-saitama-punch').classList.toggle('hidden', !hasS);
             if (el('goku-cd')) el('goku-cd').textContent = chess.gokuCD === 0 ? 'Bereit' : `CD: ${chess.gokuCD}`;
             if (el('naruto-cd')) el('naruto-cd').textContent = chess.narutoCD === 0 ? 'Bereit' : `CD: ${chess.narutoCD}`;
             if (el('luffy-cd')) el('luffy-cd').textContent = chess.luffyCD === 0 ? 'Bereit' : `CD: ${chess.luffyCD}`;
+            if (el('saitama-cd')) el('saitama-cd').textContent = chess.saitamaCD === 0 ? 'Bereit' : `CD: ${chess.saitamaCD}`;
         }
     }
 
@@ -2642,6 +3824,8 @@
         } else if (chess.mode === 'gojoPurple') {
             const origin = getPrimaryCaster(['G', 'W']);
             if (origin) for (const c of getHollowNukeCells(origin, hr, hc, power)) set.set(`${c.r},${c.c}`, 'purple');
+        } else if (chess.mode === 'saitamaPunch') {
+            for (const c of getScaledArea(hr, hc, 1)) set.set(`${c.r},${c.c}`, 'red');
         } else if (chess.mode === 'gokuKame') {
             const goku = getPrimaryCaster(['U']);
             if (goku) for (const c of getHollowNukeCells(goku, hr, hc, 2)) set.set(`${c.r},${c.c}`, 'blue');
@@ -2680,6 +3864,7 @@
                 else if (isHintFrom || isHintTo) bg = 'bg-sky-400';
                 else if (PLACE_MODE_MAP[chess.mode] && (!p || (p.color === 'w' && p.type !== 'K'))) bg = light ? 'bg-cyan-300' : 'bg-cyan-600';
                 else if (chess.mode === 'woewiCopy' && p && p.type !== 'K') bg = 'bg-amber-400';
+                else if (chess.mode === 'protoCopy' && p && p.type !== 'K') bg = 'bg-emerald-400';
                 else if ((chess.mode === 'convert' || chess.mode === 'zap') && p && p.color === 'b' && p.type !== 'K') bg = chess.mode === 'zap' ? 'bg-rose-500' : 'bg-emerald-500';
                 else if (hvType === 'blue') bg = 'bg-sky-400';
                 else if (hvType === 'red') bg = 'bg-rose-400';
@@ -2693,7 +3878,7 @@
 
                 sq.className = `${bg} ${fxCls} relative flex items-center justify-center text-2xl sm:text-4xl font-bold cursor-pointer transition hover:brightness-110 select-none`;
                 sq.onclick = () => onSquareClick(r, c);
-                if (['gojoBlue', 'gojoRed', 'gojoPurple', 'gokuKame'].includes(chess.mode)) {
+                if (['gojoBlue', 'gojoRed', 'gojoPurple', 'gokuKame', 'saitamaPunch'].includes(chess.mode)) {
                     sq.onmouseenter = () => {
                         if (!chess.hoverCell || chess.hoverCell.r !== r || chess.hoverCell.c !== c) {
                             chess.hoverCell = { r, c };
@@ -2703,7 +3888,10 @@
                 }
 
                 if (p) {
-                    if (HERO_TYPES.has(p.type)) {
+                    if (p.type === 'M') {
+                        sq.innerHTML = createWallSvg(typeof p.hp === 'number' ? p.hp : 3, 44);
+                        sq.title = `Titan-Wand (${typeof p.hp === 'number' ? p.hp : 3}/3 Züge zum Zerstören)`;
+                    } else if (HERO_TYPES.has(p.type)) {
                         sq.innerHTML = createHeroSvg(p.type, 44);
                         sq.title = PIECE_GLYPHS.w[p.type];
                     } else {
@@ -2732,6 +3920,8 @@
         const opp = currentOpponent();
         if (stEl) {
             if (chess.statusOverride) stEl.textContent = chess.statusOverride;
+            else if (chess.mode === 'saitamaPunch') stEl.textContent = '🥊 SERIOUS PUNCH (3×3): Klicke das Ziel – ZERSTÖRT ALLES, egal was!';
+            else if (chess.mode === 'protoCopy') stEl.textContent = '🔍 PROTOTYP: Klicke eine Figur (außer König), um ihre Kräfte zu kopieren!';
             else if (chess.mode === 'woewiCopy') stEl.textContent = '🪞 WÖWI: Klicke eine beliebige Figur (außer König) zum Kopieren!';
             else if (chess.mode === 'gokuKame') stEl.textContent = '🔥 KAMEHAMEHA: Klicke eine Richtung ab Goku!';
             else if (chess.mode === 'gojoBlue') stEl.textContent = '🔵 BLAU: Klicke ein Zielfeld!';
@@ -2750,6 +3940,7 @@
             const list = [];
             const gp = getGojoPowerCount();
             if (gp > 0) list.push(`<span class="px-2 py-0.5 rounded-full bg-indigo-900 border border-cyan-400 text-cyan-200 text-[10px] font-mono font-bold">♾️ Gojo-Power ×${gp}</span>`);
+            if (hasOnePunchManActive()) list.push('<span class="px-2 py-0.5 rounded-full bg-yellow-950 border border-red-400 text-yellow-200 text-[10px] font-mono font-bold">🥊 One Punch Man • 🧱 Gegner baut 3-Züge-Wände!</span>');
             if (chess.cheats.pawnJump) list.push('<span class="px-2 py-0.5 rounded-full bg-cyan-900 border border-cyan-400 text-cyan-200 text-[10px] font-mono font-bold">♟️ Springende Bauern</span>');
             if (chess.cheats.doubleMove) list.push(`<span class="px-2 py-0.5 rounded-full bg-purple-900 border border-purple-400 text-purple-200 text-[10px] font-mono font-bold">⚡ Doppelzug (${chess.movesLeftThisTurn})</span>`);
             if (chess.cheats.dumbAI) list.push('<span class="px-2 py-0.5 rounded-full bg-amber-900 border border-yellow-300 text-yellow-200 text-[10px] font-mono font-bold">🤪 KI geschwächt</span>');
@@ -2783,6 +3974,7 @@
 
         updateGojoAndAnimeBars();
         updateOpponentAndSpeedUI();
+        renderBotChat();
     }
 
     // ------------------------------------------------------------------------
@@ -2790,6 +3982,9 @@
     // ------------------------------------------------------------------------
     window.openChessModal = function () {
         if (!chess.board.length) chess.board = createInitialBoard();
+        if (!chess.chatMessages.length) {
+            chess.chatMessages = [{ sender: 'bot', text: getBotDlg().greet, isTaunt: false }];
+        }
         const modal = el('chess-modal');
         if (modal) modal.classList.remove('hidden');
         renderChess();
@@ -2832,7 +4027,9 @@
         chess.turn = 'w'; chess.selected = null; chess.legalMoves = []; chess.history = []; chess.moveLog = []; chess.capturedByWhite = [];
         chess.gameOver = false; chess.statusOverride = null; chess.mode = 'play'; chess.hintMove = null; chess.hoverCell = null;
         chess.movesLeftThisTurn = chess.cheats.doubleMove ? 2 : 1; chess.shieldActive = false; chess.aiFrozenTurns = 0;
-        chess.gojoBlueCD = 0; chess.gojoRedCD = 0; chess.gokuCD = 0; chess.narutoCD = 0; chess.luffyCD = 0; chess.fxCells = [];
+        chess.gojoBlueCD = 0; chess.gojoRedCD = 0; chess.gokuCD = 0; chess.narutoCD = 0; chess.luffyCD = 0; chess.protoCD = 0; chess.saitamaCD = 0; chess.aiWallCD = 0; chess.protoCopied = []; chess.fxCells = [];
+        chess.botRage = 0;
+        chess.chatMessages = [{ sender: 'bot', text: getBotDlg().greet, isTaunt: false }];
         renderChess();
     };
     window.chessUndoMove = function () {
@@ -2845,6 +4042,7 @@
             shieldActive: prev.shieldActive, aiFrozenTurns: prev.aiFrozenTurns,
             gojoBlueCD: prev.gojoBlueCD || 0, gojoRedCD: prev.gojoRedCD || 0,
             gokuCD: prev.gokuCD || 0, narutoCD: prev.narutoCD || 0, luffyCD: prev.luffyCD || 0,
+            protoCD: prev.protoCD || 0, saitamaCD: prev.saitamaCD || 0, aiWallCD: prev.aiWallCD || 0, protoCopied: prev.protoCopied ? [...prev.protoCopied] : [],
             selected: null, legalMoves: [], gameOver: false, statusOverride: null, mode: 'play'
         });
         renderChess();
@@ -2864,6 +4062,7 @@
         if (mode === 'gojoRed' && chess.gojoRedCD > 0) { chess.statusOverride = `🔴 Rot CD: ${chess.gojoRedCD}`; playSfx('error'); renderChess(); return; }
         if (mode === 'gojoPurple' && (chess.gojoBlueCD > 0 || chess.gojoRedCD > 0)) { chess.statusOverride = '🟣 Für Hollow Nuke müssen Blau + Rot bereit sein!'; playSfx('error'); renderChess(); return; }
         if (mode === 'gokuKame' && chess.gokuCD > 0) { chess.statusOverride = `🔥 Kamehameha CD: ${chess.gokuCD}`; playSfx('error'); renderChess(); return; }
+        if (mode === 'saitamaPunch' && chess.saitamaCD > 0) { chess.statusOverride = `🥊 Serious Punch CD: ${chess.saitamaCD}`; playSfx('error'); renderChess(); return; }
         chess.mode = chess.mode === mode ? 'play' : mode;
         chess.selected = null; chess.legalMoves = []; chess.hoverCell = null; chess.statusOverride = null;
         playSfx('click'); renderChess();
@@ -2882,7 +4081,9 @@
         if (!spot) { chess.statusOverride = '⚠️ Kein freies Feld mehr auf dem Brett!'; renderChess(); return; }
         pushHistory();
         // NIEMALS vorhandene Gojos/Helden löschen — KEIN LIMIT!
-        chess.board[spot.r][spot.c] = { color: 'w', type, moved: false };
+        chess.board[spot.r][spot.c] = type === 'X'
+            ? { color: 'w', type: 'X', moved: false, protoShield: true }
+            : { color: 'w', type, moved: false };
         chess.mode = 'play';
         const lbl = PIECE_GLYPHS.w[type];
         const gp = getGojoPowerCount();
@@ -2890,24 +4091,26 @@
             ? `✨ ${lbl} auf ${FILES[spot.c]}${8 - spot.r}! Gojo-Power jetzt ×${gp} (größeres Blau/Rot & Hollow Nuke!)`
             : `✨ ${lbl} auf ${FILES[spot.c]}${8 - spot.r} erschienen!`;
         triggerFx([{ r: spot.r, c: spot.c, type: 'infinity' }], 750);
+        botReact('eventHeroSpawn', 12);
         playSfx('success');
         renderChess();
     };
     window.chessQuickSpawnDotter = function () { window.chessQuickSpawnPiece('O'); };
     window.chessQuickSpawnGojo = function () { window.chessQuickSpawnPiece('G'); };
     window.chessResetGojoCooldowns = function () {
-        chess.gojoBlueCD = 0; chess.gojoRedCD = 0; chess.gokuCD = 0; chess.narutoCD = 0; chess.luffyCD = 0;
-        chess.statusOverride = '🔋 Alle Helden voll aufgeladen! Blau, Rot, Hollow Nuke, Kamehameha, Doppelgänger & Gatling bereit!';
+        chess.gojoBlueCD = 0; chess.gojoRedCD = 0; chess.gokuCD = 0; chess.narutoCD = 0; chess.luffyCD = 0; chess.protoCD = 0; chess.saitamaCD = 0; chess.aiWallCD = 0;
+        chess.statusOverride = '🔋 Alle Helden voll aufgeladen! Blau, Rot, Hollow Nuke, Kamehameha, Doppelgänger, Gatling & Prototyp-Overdrive bereit!';
         playSfx('success'); renderChess();
     };
     window.chessBossUltraPack = function () {
         chess.cheats.doubleMove = true; chess.cheats.pawnJump = true;
-        chess.gojoBlueCD = 0; chess.gojoRedCD = 0; chess.gokuCD = 0; chess.narutoCD = 0; chess.luffyCD = 0;
+        chess.gojoBlueCD = 0; chess.gojoRedCD = 0; chess.gokuCD = 0; chess.narutoCD = 0; chess.luffyCD = 0; chess.protoCD = 0; chess.saitamaCD = 0; chess.aiWallCD = 0;
         if (!chess.gameOver && chess.turn === 'w') chess.movesLeftThisTurn = 2;
         window.chessQuickSpawnPiece('G');
+        window.chessQuickSpawnPiece('X');
         window.chessQuickSpawnPiece('W');
         window.chessQuickSpawnPiece('O');
-        chess.statusOverride = '🔥 BOSS-ULTRA-START! Gojo + Wöwi + Dotter + Doppelzug + Springende Bauern!';
+        chess.statusOverride = '🔥 BOSS-ULTRA-START! Gojo + Schachbot 1. Prototyp + Wöwi + Dotter + Doppelzug + Springende Bauern!';
         playSfx('success'); renderChess();
     };
     window.chessToggleCheat = function (key) {
